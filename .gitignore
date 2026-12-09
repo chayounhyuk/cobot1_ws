@@ -1,5 +1,22 @@
+# ROS2 빌드 파일
 build/
 install/
 log/
+
+# Python 캐시
 __pycache__/
 *.pyc
+
+# 환경변수 및 민감 정보
+.env
+.env.*
+!.env.example
+secrets.yaml
+secrets.json
+credentials.json
+credentials.yaml
+api_keys.py
+
+# 인증서 및 개인 키
+*.pem
+*.key
