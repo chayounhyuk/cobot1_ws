@@ -20,3 +20,13 @@ api_keys.py
 # 인증서 및 개인 키
 *.pem
 *.key
+
+# DART 시뮬레이터 VM (대용량)
+DartPlatform/
+
+# 두산 ROS2 패키지 (각자 git clone)
+ws_dsr/*
+!ws_dsr/.gitkeep
+
+# 프론트엔드 패키지
+node_modules/
