@@ -10,7 +10,8 @@
 - Place: 이동 높이 → place 자세 위 → (순응제어 ON) 천천히 내려가기 → 놓기 → (순응제어 OFF) → 위로
 
 ※ 좌표 단위: mm / deg,  기준: 로봇 base,  TCP: GripperDA_v1
-※ 쥐는 힘: 실물 RG2 를 DO 로 제어하면 Compute Box 에 설정된 힘/폭을 그대로 씀
+※ 그리퍼: 실물·가상 모두 /onrobot/sendCommand 서비스. 실물은 bringup 의 OnRobotRGControllerServer 가
+  Modbus TCP 로 Compute Box(192.168.1.1)에 전달 (폭 28mm / 45mm, 힘 2.5N)
 """
 import json
 import math
@@ -31,7 +32,7 @@ DR_init.__dsr__model = ROBOT_MODEL
 
 # ================================================================ 실행 환경
 # "virtual": 에뮬레이터 (그리퍼 = /onrobot/sendCommand 서비스, Tool/TCP 를 코드에서 등록)
-# "real"   : 실물      (그리퍼 = 컨트롤러 DO1/DO2, Tool/TCP 는 펜던트에 등록된 이름 사용)
+# "real"   : 실물      (그리퍼 = /onrobot/sendCommand → Modbus 드라이버, Tool/TCP 는 펜던트에 등록된 이름 사용)
 RUN_MODE = "real"
 
 # 직접교시 좌표 파일 (pick 8개 4x2 + place 8개)
@@ -60,14 +61,18 @@ VIRTUAL_TOOL_COG = [4.5, 14.8, 19.9]       # mm
 VIRTUAL_TOOL_INERTIA = [0.0] * 6
 
 # ---------------------------------------------------------------- 그리퍼
-DO_GRIP, DO_RELEASE = 1, 2                 # 실물: DO1 ON/DO2 OFF = 쥐기, DO1 OFF/DO2 ON = 놓기
 GRIP_WAIT = 1.0                            # 쥐기/놓기 후 대기 (s)
-# 쥐기 = 폭 28mm, 힘 3N (2026-12-14 실물 웹 화면에서 결정)
-#   실물 DO 방식: Compute Box 의 DO "쥐기(grip)" 설정을 폭 28mm / 힘 3N 으로 맞춰 둘 것
+# 실물: /onrobot/sendCommand 에 폭을 0.1mm 단위 숫자 문자열로 보냄 (드라이버가 Modbus 로 전달)
+#   힘은 명령에 못 넣음. 드라이버가 기억하는 값(시작 40N)을 'd' -2.5N / 'i' +2.5N 으로만 바꿀 수 있음
+#   → 시작할 때 'd' 를 16번 보내 0N 으로 내리고 'i' 를 1번 보내 2.5N 으로 맞춤 (DO 방식 3N 대신)
+REAL_FORCE_DOWN_STEPS = 16                 # 40N 에서 2.5N 씩 16번 → 0N
+REAL_FORCE_UP_STEPS = 1                    # 0N 에서 2.5N 씩 1번 → 2.5N
+# 쥐기 = 폭 28mm (2026-12-14 실물 웹 화면에서 결정)
+REAL_GRIP_CMD = "280"                      # 실물: 28mm
 VIRTUAL_GRIP_CMD = "0.513"                 # 가상: 손가락 사이 28mm
 # 열기 폭 = 45mm (2026-12-14 실물에서 결정: 공 30mm 양옆 7.5mm 여유, 다른 줄 공에 안 닿음)
-#   실물 DO 방식: 열기 폭은 Compute Box 의 DO "놓기(release)" 설정값을 따름 -> 45mm 로 맞춰 둘 것
 #   가상: 같은 45mm 가 되도록 손가락 관절 각도로 지정
+REAL_OPEN_CMD = "450"                      # 실물: 45mm
 VIRTUAL_OPEN_CMD = "0.347"                 # 가상: 손가락 사이 45mm (잡기 전)
 VIRTUAL_PLACE_OPEN_CMD = "0.347"           # 가상: 놓을 때도 실물과 같은 45mm
 
@@ -233,7 +238,7 @@ def main(args=None):
             movej, movel, get_current_posx,
             add_tcp, set_tcp, get_tcp, add_tool, set_tool, get_tool, del_tcp, del_tool,
             set_robot_mode, ROBOT_MODE_MANUAL, ROBOT_MODE_AUTONOMOUS,
-            set_digital_output, task_compliance_ctrl, release_compliance_ctrl,
+            task_compliance_ctrl, release_compliance_ctrl,
             change_operation_speed,
         )
         from DR_common2 import posj, posx
@@ -289,7 +294,7 @@ def main(args=None):
 
     for cli in (DSR_ROBOT2._ros2_movej, DSR_ROBOT2._ros2_movel,
                 DSR_ROBOT2._ros2_set_current_tcp, DSR_ROBOT2._ros2_set_current_tool,
-                DSR_ROBOT2._ros2_set_robot_mode, DSR_ROBOT2._ros2_set_digital_output,
+                DSR_ROBOT2._ros2_set_robot_mode,
                 DSR_ROBOT2._ros2_change_operation_speed):
         while not cli.wait_for_service(timeout_sec=1.0):
             log.info(f"waiting for service {cli.srv_name} ...")
@@ -298,7 +303,7 @@ def main(args=None):
     # ---------------------------------------------------- 그리퍼
     def gripper_service(cmd):
         if not grip_cli.wait_for_service(timeout_sec=3.0):
-            raise RuntimeError("/onrobot/sendCommand 서비스가 없습니다 (가상 그리퍼 노드 확인)")
+            raise RuntimeError("/onrobot/sendCommand 서비스가 없습니다 (가상: 가상 그리퍼 노드 / 실물: bringup 의 OnRobotRGControllerServer 와 pymodbus 확인)")
         req = SetCommand.Request()
         req.command = cmd
         fut = grip_cli.call_async(req)
@@ -307,20 +312,31 @@ def main(args=None):
         if res is None or not res.success:
             raise RuntimeError(f"그리퍼 명령 실패: {cmd}")
 
+    def prepare_gripper():
+        """실물: 45mm 로 연 뒤 쥐는 힘을 2.5N 으로 맞춤 (힘은 드라이버에 남아 있어 매번 0 부터 다시)"""
+        if virtual:
+            return
+        gripper_service(REAL_OPEN_CMD)
+        time.sleep(GRIP_WAIT)
+        for _ in range(REAL_FORCE_DOWN_STEPS):
+            gripper_service("d")
+        for _ in range(REAL_FORCE_UP_STEPS):
+            gripper_service("i")
+        time.sleep(GRIP_WAIT)
+        log.info(f"그리퍼 준비: 열기 {int(REAL_OPEN_CMD) / 10:g}mm, 힘 {REAL_FORCE_UP_STEPS * 2.5:g}N")
+
     def grip():
         if virtual:
             gripper_service(VIRTUAL_GRIP_CMD)
         else:
-            set_digital_output(DO_RELEASE, 0)
-            set_digital_output(DO_GRIP, 1)
+            gripper_service(REAL_GRIP_CMD)
             time.sleep(GRIP_WAIT)
 
     def release(small=False):
         if virtual:
             gripper_service(VIRTUAL_PLACE_OPEN_CMD if small else VIRTUAL_OPEN_CMD)
         else:
-            set_digital_output(DO_GRIP, 0)
-            set_digital_output(DO_RELEASE, 1)
+            gripper_service(REAL_OPEN_CMD)
             time.sleep(GRIP_WAIT)
 
     # ---------------------------------------------------- 이동 도우미
@@ -336,7 +352,7 @@ def main(args=None):
         go(p, travel_z)
         go(p, p[2] + PICK_APPROACH_DZ)                     # 공 80mm 위 (수직으로 내려옴)
         go(p, vel=VEL_SLOW, acc=ACC_SLOW)                  # 80mm 를 수직으로 천천히 → 교시한 잡는 자세
-        grip()                                             # 28mm / 3N
+        grip()                                             # 28mm / 2.5N
         scene.picked(i)
         go(p, p[2] + PICK_APPROACH_DZ, vel=VEL_SLOW, acc=ACC_SLOW)   # 수직으로 천천히 빠져나옴
         go(p, travel_z)
@@ -380,6 +396,7 @@ def main(args=None):
     home = posj(0.0, 0.0, 90.0, 0.0, 90.0, 0.0)
     try:
         setup_tool_tcp()
+        prepare_gripper()                              # 서비스가 없으면 움직이기 전에 중단
         if change_operation_speed(op_speed) != 0:
             raise RuntimeError(f"속도 {op_speed}% 설정 실패 - 움직이기 전에 중단")
         log.info(f"전체 속도 {op_speed}%")

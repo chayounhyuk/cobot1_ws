@@ -40,8 +40,11 @@ cd ~/cobot1_ws/ws_cobot1 && source ~/cobot1_ws/ws_dsr/install/setup.bash && colc
 | 로봇 DO | DO1 ON + DO2 OFF = 쥐기 (WebLogic #0), DO1 OFF + DO2 ON = 놓기 (WebLogic #1) |
 | 펜던트 Tool / TCP | `Tool Weight` (1.4 kg) + `GripperDA_v1` (z 208.4 mm = 닫았을 때 손가락 중간, 손가락 끝 220 mm) |
 
-**WebLogic 설정 (step2 타꼬야끼)**: #0 쥐기 Width **28 mm / 3 N**, #1 놓기 Width **45 mm**.
-다른 단계에서 #0 을 바꿨다면 실행 전에 되돌리세요.
+**step2 는 DO/WebLogic 을 쓰지 않음 (Modbus 방식)**: 코드가 `/onrobot/sendCommand` 서비스로 폭을 보내고,
+bringup 의 `OnRobotRGControllerServer` 가 Modbus TCP(`192.168.1.1:502`)로 Compute Box 에 전달합니다.
+- bringup 을 띄우는 PC 에 pymodbus 필요: `pip install --user --break-system-packages "pymodbus==3.9.2"` (3.10 이상은 드라이버와 안 맞음)
+- 쥐기 28 mm (`"280"`), 놓기 45 mm (`"450"`), 힘 2.5 N (시작할 때 `d` 16번 → 0 N, `i` 1번 → 2.5 N. 서비스로는 2.5 N 단위만 가능)
+- step2 실행 중에는 DO1/DO2 로 그리퍼를 움직이는 다른 프로그램을 같이 돌리지 마세요.
 
 - 직접교시가 필요하면 수동 모드로 (실행하면 코드가 자동 모드로 다시 바꿈):
   `ros2 service call /dsr01/dsr_controller2/system/set_robot_mode dsr_msgs2/srv/SetRobotMode "{robot_mode: 0}"`
@@ -53,11 +56,12 @@ source ~/cobot1_ws/ws_dsr/install/setup.bash && source ~/cobot1_ws/ws_cobot1/ins
 ros2 run step2_place_on_griddle takoyaki_pick_and_place 30    # 숫자 = 전체 속도 %
 ```
 
-로그: `RUN_MODE` → `교시 좌표 사용` → `tool / tcp` → `전체 속도` → home → 수직 상승 → 개수 입력(1~8, q=종료)
+로그: `RUN_MODE` → `교시 좌표 사용` → `tool / tcp` → `그리퍼 준비` → `전체 속도` → home → 수직 상승 → 개수 입력(1~8, q=종료)
 
 동작 (pick i → place i)
 - 모든 수평 이동은 이동 높이(좌표 중 최고 z + 60 mm)에서만, home 에서도 수직으로 올라갔다 내려옴
-- Pick: 45 mm 로 벌린 채 공 80 mm 위에서 수직으로 천천히 내려가 28 mm / 3 N 으로 쥐고 수직으로 올라옴
+- 시작할 때 그리퍼를 45 mm 로 열고 힘을 2.5 N 으로 맞춤 (`/onrobot/sendCommand` 가 없으면 움직이기 전에 중단)
+- Pick: 45 mm 로 벌린 채 공 80 mm 위에서 수직으로 천천히 내려가 28 mm / 2.5 N 으로 쥐고 수직으로 올라옴
 - Place: 판 40 mm 위부터 순응제어로 천천히 내려가 놓기
 - 이동 명령이 거부되면(도달 불가 등) 그 자리에서 중단
 
@@ -68,7 +72,7 @@ ros2 run step2_place_on_griddle takoyaki_pick_and_place 30    # 숫자 = 전체 
 
 | 설정 (`takoyaki_pick_and_place.py` 위쪽) | 의미 |
 |---|---|
-| `RUN_MODE` | `"real"` (DO 그리퍼, 펜던트 Tool/TCP) / `"virtual"` (에뮬레이터) |
+| `RUN_MODE` | `"real"` (Modbus 그리퍼 서비스, 펜던트 Tool/TCP) / `"virtual"` (에뮬레이터) |
 | `OP_SPEED` | 전체 속도 % (실행 인자로 덮어씀) |
 | `PICK_APPROACH_DZ` / `PLACE_APPROACH_DZ` | 잡기 80 mm / 놓기 40 mm 위에서부터 수직으로 천천히 |
 | `TRAVEL_DZ` | 이동 높이 = 좌표 중 최고 z + 이 값 (60 mm) |
