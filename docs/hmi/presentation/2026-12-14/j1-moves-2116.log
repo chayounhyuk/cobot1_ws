@@ -1,0 +1,3 @@
+[INFO] [1797250504.217847398] [dsr_controller2]: movej_cb() called and calling Drfl->amovej
+[INFO] [1797250557.679192965] [dsr_controller2]: movej_cb() called and calling Drfl->amovej
+[INFO] [1797250604.433270649] [dsr_controller2]: get_robot_state_cb() called and calling Drfl->get_robot_state()

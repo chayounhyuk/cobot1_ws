@@ -1,0 +1,5 @@
+# Runtime data: SQLite order/event DBs, stop audit logs, authority overlay build
+.data/
+dist/
+robot-kitchen-demo.html
+*.local

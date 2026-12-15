@@ -1,0 +1,3 @@
+﻿id,occurred_at_utc,scope,details
+331,2026-12-11T13:00:47.990Z,command,"{""id"":331,""at"":228,""time"":""2026-12-11T13:00:47.990Z"",""kind"":""info"",""scope"":""command"",""text"":""모의 비상정지 적용""}"
+332,2026-12-11T13:00:47.990Z,system,"{""id"":332,""at"":228,""time"":""2026-12-11T13:00:47.990Z"",""kind"":""error"",""scope"":""system"",""text"":""모의 비상정지""}"

@@ -75,3 +75,48 @@ ros2 run step2_place_on_griddle takoyaki_pick_and_place 30    # 숫자 = 전체 
 | `USE_COMPLIANCE`, `COMPLIANCE_STX` | 놓을 때 순응제어 |
 | `AUTO_FINGER_YAW` | 옆 칸 공을 피해 손목 자동 회전 (기본 False) |
 | 좌표 파일 | `config/takoyaki_taught_poses.json` (다른 파일: `export TAKOYAKI_POSES=경로`) |
+
+## 6. HMI - 운영자 화면 + ROS 브리지 (`hmi_bridge`, `frontend/`)
+
+구성
+- `ws_cobot1/src/hmi_bridge` : 로봇 정지 · HOME · 수동 조그 · 속도 · 상태 수신을 HTTP(127.0.0.1:8768)로 여는 ROS 2 브리지
+- `frontend/` : 고객 키오스크 + 운영자 웹 (React/Vite, 주문 SQLite), `frontend/pyqt/` : PyQt 운영자 HMI
+- 실행 데이터(주문 DB, 정지 감사 로그)는 `frontend/.data/` (git 제외)
+
+추가 설치 (PC 마다 한 번)
+
+| 항목 | 내용 |
+|---|---|
+| Node.js | 22.14 이상 → `cd ~/cobot1_ws/frontend && npm ci` |
+| PyQt | `sudo apt install python3-pyqt5 python3-pyqt5.qtopengl python3-numpy` |
+
+빌드: 2번의 ws_cobot1 빌드에 포함 (`--symlink-install` 필수, 브리지가 `frontend/pyqt` 모델을 찾음)
+
+실행 (실물, 로봇 bringup 이 떠 있는 상태)
+```bash
+cd ~/cobot1_ws/frontend && ./run-real-hmi.sh    # 브리지(8768) → 웹 서버(5189) → PyQt 순서로 기동
+```
+- 웹: 고객 키오스크 `http://127.0.0.1:5189/kiosk`, 운영자 `http://127.0.0.1:5189/admin`
+- 모의(로봇 없이): `cd ~/cobot1_ws/frontend && ./run-hmi.sh`
+- 브리지만: `ros2 run hmi_bridge real_stop_bridge`
+
+운영자 조작 (PyQt 장비·제어 탭)
+
+| 버튼 | 동작 |
+|---|---|
+| EMERGENCY STOP | 로봇 MoveStop + RG2 정지, 어느 탭에서든 상단에 표시 |
+| STOP / START | 이동 중 일시정지 / 멈춘 동작 이어서 진행 (MoveResume) |
+| HOME | 관절 [0, 0, 90, 0, 90, 0]° 로 이동, 속도 50% 고정 (자동 모드) |
+| 수동 + / − | 누르는 동안 조그, 떼면 정지 (수동 모드, 0.4 초 신호 끊김·15 초·관절 한계 3° 전 자동 정지) |
+| 속도 슬라이더 | 자동: 운전 속도 / 수동: 조그 속도 |
+| 수동 / 자동 | 운전 모드 전환 (초록 = 현재 모드, 5 초 안에 두 번 눌러 확인) |
+
+테스트 (로봇 없이)
+```bash
+source ~/cobot1_ws/ws_dsr/install/setup.bash
+cd ~/cobot1_ws/ws_cobot1/src/hmi_bridge && python3 -m pytest -q test
+cd ~/cobot1_ws/frontend/pyqt && QT_QPA_PLATFORM=offscreen python3 -m unittest discover -s tests
+cd ~/cobot1_ws/frontend && npm run build
+```
+
+PC 제어권 토픽: 브리지는 드라이버의 `~/pc_authority` 를 확인한 뒤에만 명령을 받음. 이 토픽을 내는 드라이버 패치와 빌드·점검 스크립트는 `hmi_bridge/driver/` 참고.

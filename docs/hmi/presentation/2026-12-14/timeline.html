@@ -1,0 +1,23 @@
+<!doctype html><html lang="ko"><meta charset="utf-8"><title>M0609 정지 시험 분석</title>
+<style>
+*{box-sizing:border-box}body{width:1920px;height:1080px;margin:0;padding:82px 110px;background:#0f172a;color:#f8fafc;font:32px 'Noto Sans CJK KR',sans-serif;letter-spacing:-1px}
+header,footer{display:flex;justify-content:space-between;color:#a6b7cf;font-size:26px;letter-spacing:1px}header b{color:#77baff}
+h1{font-size:68px;margin:38px 0 10px;letter-spacing:-3px}
+p{margin:0;color:#bdcce1}section{display:flex;gap:28px;margin:75px 0 45px}
+article{flex:1;background:#1e2d46;border-radius:16px;padding:35px 38px;border-top:7px solid #60a5fa}
+article:last-child{border-color:#fbbf24}small{color:#93c5fd;font-weight:700}article:last-child small{color:#fcd16b}
+strong{display:block;font-size:50px;margin:12px 0}article p{font-size:30px;line-height:1.65}
+aside{padding:30px 38px;background:#152539;border-left:7px solid #34d399;line-height:1.7}
+aside b{color:#65e8bd;margin-right:32px}footer{margin-top:60px;font-size:24px}
+</style>
+<header><b>ROBOT KITCHEN　 /　 M0609</b><span>2026. 12. 11　 ·　 KST</span></header>
+<h1>실기 이동과 모의 정지 기록은 2분 47초 차이였다</h1>
+<p>두 번의 실기 이동은 모두 목표에 도달했다. 이동 중 실기 정지 요청이 전달됐는지는 확인되지 않았다.</p>
+<section>
+<article><small>01　실기 이동</small><strong>21:56:16</strong><p>J1　−2.22° → −1.22°<br>21:56:18　목표 도달</p></article>
+<article><small>02　실기 이동</small><strong>21:57:58</strong><p>J1　−1.22° → −3.23°<br>21:58:01　목표 도달</p></article>
+<article><small>03　모의 환경 DB</small><strong>22:00:47</strong><p>‘모의 비상정지 적용’ 기록<br>두 번째 이동 종료 약 167초 후</p></article>
+</section>
+<aside><div><b>분석</b>모의 환경에 남은 알람만으로는 실기 컨트롤러의 정지 여부를 판단할 수 없다.</div>
+<div><b>다음 검증</b>HMI 클릭부터 브리지 수신, 컨트롤러 응답, 관절값 변화까지 같은 시간축으로 기록한다.</div></aside>
+<footer><span>근거　 실기 이동 로그 2건　/　모의 SQLite events #331–332</span><span>로그 기반 재구성　 ·　 2026. 12. 14</span></footer></html>

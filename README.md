@@ -5,15 +5,25 @@
 | 단계 | 패키지 | 내용 | 상태 |
 |---|---|---|---|
 | 2 | `step2_place_on_griddle` | 바닥 4x2 타꼬야끼 중 N 개를 그리퍼로 집어 열판(2x2 판 2개, 8칸)에 놓기 | 실물 8개 완료 |
+| HMI | `hmi_bridge` + `frontend/` | 고객 키오스크 · 운영자 HMI(웹, PyQt) · 정지/HOME/조그 ROS 브리지 | 실물 기능 테스트 통과 |
 
 ## 디렉토리 구조
 
 ```
 cobot1_ws/
-├── docker/  docs/  frontend/  backend/app/      (예정)
+├── docker/  backend/app/                       (예정)
+├── frontend/                                    HMI 웹 (고객 키오스크 + 운영자) · React/Vite
+│   ├── src/  server/  mock/                     화면 · 주문 API(SQLite) · 공정 데이터
+│   ├── pyqt/                                    PyQt 운영자 HMI (tests/ 포함)
+│   └── run-real-hmi.sh  run-hmi.sh              실물 / 모의 실행
+├── docs/hmi/                                    HMI 개발계획 · 버튼 가이드 · 테스트 기록
 ├── ws_cobot1/                                   ROS 2 프로젝트 워크스페이스
 │   ├── doc/RUN.md                               설치 · 빌드 · 실행 · 설정 정리
 │   └── src/
+│       ├── hmi_bridge/                          HMI ROS 브리지 (실행: real_stop_bridge)
+│       │   ├── hmi_bridge/                      정지 · HOME · 조그 · 속도 · 상태 수신
+│       │   ├── test/  launch/                   단위 테스트 · 가상 bringup
+│       │   └── driver/                          PC 제어권 토픽 드라이버 패치 · 점검 스크립트
 │       └── step2_place_on_griddle/
 │           ├── step2_place_on_griddle/takoyaki_pick_and_place.py   메인 (실행: takoyaki_pick_and_place)
 │           ├── step2_place_on_griddle/takoyaki_rviz_markers.py     RViz 에 pick/place 자리와 공 표시
@@ -51,3 +61,4 @@ ros2 run step2_place_on_griddle takoyaki_pick_and_place 30
 ```
 
 설치, 네트워크 설정, 그리퍼(Compute Box) 설정, 동작과 설정값은 [ws_cobot1/doc/RUN.md](ws_cobot1/doc/RUN.md) 참고.
+HMI 실행은 RUN.md 6번 참고.

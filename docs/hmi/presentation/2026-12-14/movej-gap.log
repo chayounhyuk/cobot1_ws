@@ -1,0 +1,8 @@
+1797216583.1212850 [ros2_control_node-1] [INFO] [1797216583.121081932] [dsr_controller2]: get_robot_system_cb() called and calling Drfl->get_robot_system()
+1797216583.8747220 [ros2_control_node-1] [INFO] [1797216583.874540473] [dsr_controller2]: get_robot_system_cb() called and calling Drfl->get_robot_system()
+1797216584.3301313 [ros2_control_node-1] [INFO] [1797216584.329865768] [dsr_controller2]: movej_cb() called and calling Drfl->movej
+1797216587.4582903 [ros2_control_node-1] [INFO] [1797216587.457948362] [dsr_controller2]: get_robot_system_cb() called and calling Drfl->get_robot_system()
+1797216587.4583967 [ros2_control_node-1] [INFO] [1797216587.458053716] [dsr_controller2]: get_robot_system_cb() called and calling Drfl->get_robot_system()
+1797216587.4588690 [ros2_control_node-1] [INFO] [1797216587.458711678] [dsr_controller2]: get_robot_system_cb() called and calling Drfl->get_robot_system()
+1797216588.2127240 [ros2_control_node-1] [INFO] [1797216588.212494861] [dsr_controller2]: get_robot_system_cb() called and calling Drfl->get_robot_system()
+1797216588.9666388 [ros2_control_node-1] [INFO] [1797216588.966400876] [dsr_controller2]: get_robot_system_cb() called and calling Drfl->get_robot_system()

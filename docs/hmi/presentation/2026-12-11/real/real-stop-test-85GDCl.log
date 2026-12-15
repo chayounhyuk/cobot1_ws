@@ -1,0 +1,3 @@
+[INFO] [1796993776.628127134] [robot_kitchen_stop_test_move]: 단일 이동 요청 J1 · -2.22° → -1.22°
+[INFO] [1796993776.660200724] [robot_kitchen_stop_test_move]: 이동 관측 J1 · -2.22°
+[INFO] [1796993778.667783635] [robot_kitchen_stop_test_move]: 목표 도달 · J1 -1.22° / 목표 -1.22°
