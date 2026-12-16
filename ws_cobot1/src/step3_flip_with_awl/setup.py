@@ -24,10 +24,7 @@ setup(
     },
     entry_points={
         'console_scripts': [
-            'grip_height_test = step3_flip_with_awl.manual_tests.grip_height_trial:main',
-            'skewer_pick = step3_flip_with_awl.skewer_pick:main',
             'step3_run = step3_flip_with_awl.run_all:main',
-            'pick_virtual = step3_flip_with_awl.pick.virtual:main',
             'roll_flip = step3_flip_with_awl.manual_tests.roll_trial:main',
         ],
     },

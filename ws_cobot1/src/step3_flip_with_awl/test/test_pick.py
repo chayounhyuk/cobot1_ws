@@ -9,19 +9,17 @@ from unittest.mock import Mock
 
 import pytest
 
-from step3_flip_with_awl.skewer_pick import build_steps, describe_steps, parse_options
+from step3_flip_with_awl.skewer_pick import build_steps, describe_steps
 from step3_flip_with_awl.pick.drl import Step
 from step3_flip_with_awl.pick import runner
 from step3_flip_with_awl.pick.config import HOME, P_GRIP, P_HOME, TCP_NAME, target_pose
 from step3_flip_with_awl.pick.timing import analyze
 
 
-def test_default_lift(monkeypatch):
-    """옵션을 생략하면 실물 시험 경로와 같고 최종 XYZ와 자세도 일치해야 한다."""
-    monkeypatch.setattr(sys, "argv", ["skewer_pick"])
-    args, steps = parse_options()
-    assert args.lift_mm == 304.43
-    assert steps == build_steps() == build_steps(304.43)
+def test_default_lift():
+    """기본 상승은 Z 62.02 → 366.45 (304.43 mm), 최종 XYZ와 자세가 일치해야 한다."""
+    steps = build_steps()
+    assert steps == build_steps(304.43)
     assert target_pose() == pytest.approx([272.47, 223.52, 366.45, 41.32, -178.57, 41.61])
     assert "up = posx(272.47, 223.52, 366.45, 41.32, -178.57, 41.61)" in steps[-1].value
 
@@ -288,17 +286,6 @@ def test_default_start_tcp(monkeypatch, case):
     else:
         assert selected == [TCP_NAME]
         assert modes == [0, 1]
-
-
-def test_pick_preview(monkeypatch):
-    """정식 PICK 인자 생략 시 로봇에 연결하거나 입력을 기다리지 않는다."""
-    from step3_flip_with_awl import skewer_pick
-    submit = Mock()
-    monkeypatch.setattr(runner, "submit", submit)
-    monkeypatch.setattr(sys, "argv", ["skewer_pick"])
-    monkeypatch.setattr("builtins.input", Mock(side_effect=AssertionError("입력 대기")))
-    skewer_pick.main()
-    submit.assert_not_called()
 
 
 def test_separate_pick_trial_cancel(monkeypatch):
