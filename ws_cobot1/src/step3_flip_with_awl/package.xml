@@ -1,0 +1,24 @@
+<?xml version="1.0"?>
+<?xml-model href="http://download.ros.org/schema/package_format3.xsd" schematypens="http://www.w3.org/2001/XMLSchema"?>
+<package format="3">
+  <name>step3_flip_with_awl</name>
+  <version>0.0.0</version>
+  <description>송곳 집기와 타코야끼 뒤집기 시험</description>
+  <maintainer email="fugfv130@naver.com">haji</maintainer>
+  <license>Apache-2.0</license>
+
+  <buildtool_depend>ament_python</buildtool_depend>
+  <exec_depend>rclpy</exec_depend>
+  <exec_depend>dsr_common2</exec_depend>
+  <exec_depend>dsr_msgs2</exec_depend>
+  <exec_depend>python3-scipy</exec_depend>
+  <exec_depend>sensor_msgs</exec_depend>
+  <exec_depend>onrobot_rg_msgs</exec_depend>
+  <test_depend>python3-pytest</test_depend>
+  <test_depend>python3-numpy</test_depend>
+  <test_depend>std_msgs</test_depend>
+
+  <export>
+    <build_type>ament_python</build_type>
+  </export>
+</package>
