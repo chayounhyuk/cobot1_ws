@@ -118,7 +118,6 @@ def main(args=None):
     node = rclpy.create_node("gas_knob", namespace=ROBOT_ID)
     DR_init.__dsr__node = node
     try:
-        import DSR_ROBOT2
         from DSR_ROBOT2 import (
             movej, movel, get_current_posx, set_tcp, get_tcp, set_tool, get_tool,
             set_robot_mode, ROBOT_MODE_MANUAL, ROBOT_MODE_AUTONOMOUS,
