@@ -5,6 +5,10 @@
 | 단계 | 패키지 | 내용 | 상태 |
 |---|---|---|---|
 | 2 | `step2_place_on_griddle` | 바닥 4x2 타꼬야끼 중 N 개를 그리퍼로 집어 열판(2x2 판 2개, 8칸)에 놓기 | 실물 8개 완료 |
+| 3 | `step3_flip_with_awl` | 송곳을 집어 판 T1 의 타꼬야끼 4개 뒤집기 | 실물 4개 완료 |
+| 6 | `step6_turn_gas_on_off` | 가스레인지 손잡이를 쥐고 90° 돌려 켜기 / 끄기 | 실물 완료 |
+
+그리퍼(RG2)는 모든 단계가 Modbus 방식입니다 (`/onrobot/sendCommand` 서비스, bringup PC 에 `pymodbus==3.9.2`).
 
 ## 디렉토리 구조
 
@@ -13,12 +17,13 @@ cobot1_ws/
 ├── docker/  docs/  frontend/  backend/app/      (예정)
 ├── ws_cobot1/                                   ROS 2 프로젝트 워크스페이스
 │   ├── doc/RUN.md                               설치 · 빌드 · 실행 · 설정 정리
+│   ├── tools/                                   step3 좌표 · TCP 기록기 (로봇 이동 없음)
 │   └── src/
-│       └── step2_place_on_griddle/
-│           ├── step2_place_on_griddle/takoyaki_pick_and_place.py   메인 (실행: takoyaki_pick_and_place)
-│           ├── step2_place_on_griddle/takoyaki_rviz_markers.py     RViz 에 pick/place 자리와 공 표시
-│           ├── config/takoyaki_taught_poses.json                   직접교시 좌표 (pick 8 + place 8)
-│           └── rviz/takoyaki_pick_and_place.rviz                   RViz 설정
+│       ├── step2_place_on_griddle/
+│       │   ├── step2_place_on_griddle/takoyaki_pick_and_place.py   메인 (실행: takoyaki_pick_and_place)
+│       │   └── config/takoyaki_taught_poses.json                   직접교시 좌표 (pick 8 + place 8)
+│       ├── step3_flip_with_awl/                 실행: step3_run, roll_flip (README.md 참고)
+│       └── step6_turn_gas_on_off/               실행: gas_knob on|off
 └── ws_dsr/                                      로봇 실행 환경 (두산 드라이버 + RG2, 실행에 필요한 것만)
     └── src/  doosan-robot2/  onrobot-ros2/  rg2/m0609_rg2_bringup/
 ```

@@ -56,7 +56,7 @@ source ~/cobot1_ws/ws_dsr/install/setup.bash && source ~/cobot1_ws/ws_cobot1/ins
 ros2 run step2_place_on_griddle takoyaki_pick_and_place 30    # 숫자 = 전체 속도 %
 ```
 
-로그: `RUN_MODE` → `교시 좌표 사용` → `tool / tcp` → `그리퍼 준비` → `전체 속도` → home → 수직 상승 → 개수 입력(1~8, q=종료)
+로그: `교시 좌표 사용` → `tool / tcp` → `그리퍼 준비` → `전체 속도` → home → 수직 상승 → 개수 입력(1~8, q=종료)
 
 동작 (pick i → place i)
 - 모든 수평 이동은 이동 높이(좌표 중 최고 z + 60 mm)에서만, home 에서도 수직으로 올라갔다 내려옴
@@ -72,7 +72,6 @@ ros2 run step2_place_on_griddle takoyaki_pick_and_place 30    # 숫자 = 전체 
 
 | 설정 (`takoyaki_pick_and_place.py` 위쪽) | 의미 |
 |---|---|
-| `RUN_MODE` | `"real"` (Modbus 그리퍼 서비스, 펜던트 Tool/TCP) / `"virtual"` (에뮬레이터) |
 | `OP_SPEED` | 전체 속도 % (실행 인자로 덮어씀) |
 | `PICK_APPROACH_DZ` / `PLACE_APPROACH_DZ` | 잡기 80 mm / 놓기 40 mm 위에서부터 수직으로 천천히 |
 | `TRAVEL_DZ` | 이동 높이 = 좌표 중 최고 z + 이 값 (60 mm) |
