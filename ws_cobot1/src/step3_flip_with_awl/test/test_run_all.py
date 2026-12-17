@@ -31,7 +31,7 @@ def test_run_all(monkeypatch, argv, step, cells, pick_ok):
     monkeypatch.setattr(pick_runner, "submit", submit)
     robot = Mock()
     monkeypatch.setattr(roll_runner, "connect", lambda action: (order.append("connect"), action(robot)))
-    monkeypatch.setattr(roll_trial, "trial", lambda rb, cs, step, use_cache: order.append(("trial", list(cs), step, use_cache)))
+    monkeypatch.setattr(roll_trial, "trial", lambda rb, cs, step, use_cache, grip_check=False: order.append(("trial", list(cs), step, use_cache)))
     if pick_ok:
         run_all.main()
         assert order == ["env", "pick", "connect", ("trial", cells, step, True)]

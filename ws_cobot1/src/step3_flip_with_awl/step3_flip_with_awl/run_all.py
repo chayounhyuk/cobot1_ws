@@ -31,12 +31,19 @@ def main():
     from .skewer_pick import build_steps
 
     check_environment()
-    print("=== 1/2 송곳 집기 ===")
-    submit(build_steps(), TCP_NAME)          # 실패하면 SystemExit 로 여기서 끝남
-    print(f"\n=== 2/2 뒤집기 {' → '.join(args.cells)} ===")
-    if not args.no_step:
-        print("칸마다 경로 검사 후 Enter 를 기다립니다. 송곳이 잘 잡혔는지 먼저 확인하세요.")
-    connect(lambda robot: trial(robot, args.cells, step=not args.no_step, use_cache=True))
+    from .manual_tests.roll_trial import SkewerLost
+    cells = list(args.cells)
+    while True:
+        print("=== 1/2 송곳 집기 ===")
+        submit(build_steps(), TCP_NAME)          # 실패하면 SystemExit 로 여기서 끝남
+        print(f"\n=== 2/2 뒤집기 {' → '.join(cells)} ===")
+        if not args.no_step:
+            print("칸마다 경로 검사 후 Enter 를 기다립니다. 송곳이 잘 잡혔는지 먼저 확인하세요.")
+        try:
+            connect(lambda robot: trial(robot, cells, step=not args.no_step, use_cache=True, grip_check=True))
+            break
+        except SkewerLost as lost:               # 2026-12-17 HMI: 떨어뜨린 칸부터 송곳 집기부터 다시
+            cells = lost.cells
     print("\nstep3 완료.")
 
 

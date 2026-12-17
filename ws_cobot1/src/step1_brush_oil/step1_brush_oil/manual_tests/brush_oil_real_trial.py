@@ -33,9 +33,13 @@ def main():
     mode.add_argument("--execute", action="store_true", help="실물 실행, 시작 전 GO 한 번 뒤 연속 실행")
     # 2026-12-16 (cha): 시나리오 launch 처럼 키보드 입력이 없는 연속 실행용. --execute 와 함께만 쓴다.
     parser.add_argument("--yes", action="store_true", help="--execute 에서 GO 입력을 묻지 않음 (연속 실행용)")
+    # 2026-12-17 HMI: 주문 개수만큼 step2 순서(A→B→C→D)로 칠함. 시나리오 launch 가 count 를 넘긴다
+    parser.add_argument("--count", type=int, choices=range(1, 5), default=4, metavar="1~4", help="칠할 칸 수 (기본 4)")
     args = parser.parse_args()
     if args.yes and not args.execute:
         parser.error("--yes 는 --execute 와 함께만 씁니다.")
+    from step1_brush_oil.brush_oil import config
+    config.BALLS = args.count
     cycle.check_settings()
     cycle.print_plan()
     if not args.check and not args.execute:

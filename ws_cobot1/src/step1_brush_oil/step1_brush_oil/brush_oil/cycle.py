@@ -79,11 +79,48 @@ def run_action(robot, action):
 
 
 def run_stages(robot):
-    """모든 단계를 순서대로 멈춤 없이 실행한다. 로봇이 움직인다."""
-    for name, actions in stages.stages():
-        print(f"\n===== {name} =====")
-        for action in actions:
+    """모든 단계를 순서대로 멈춤 없이 실행한다. 로봇이 움직인다.
+
+    2026-12-17 HMI: 잡기 확인. 붓을 잡은 직후와 붓칠이 끝난 뒤(반납 전) RG2 잡음 신호를 본다.
+    못 잡았으면 그리퍼를 열고 50 mm 빠져나와, 떨어뜨렸으면 그리퍼만 열고 그 자리에서 HMI 팝업 답을 기다린다.
+    [다시 잡기] → TCP·툴 무게를 그리퍼로 되돌리고 붓 집기부터 다시(붓칠도 다시). [공정 중단] → GripAbort.
+    """
+    from robot_common import grip_guard
+    from . import pick, put_back
+
+    (pick_name, pick_stage), (paint_name, paint_stage), (return_name, return_stage) = stages.stages()
+    retry_approach = stages.drl_action("TCP·툴 무게 그리퍼 → 붓 앞 접근점 (관절 이동)",
+                                       put_back.plant_steps()[:2] + pick.approach_steps(), config.GRIP_TCP)
+    back_out = stages.drl_action(f"빈 그리퍼 {config.APPROACH_MM:g} mm 빼기",
+                                 [("move", "붓 앞 접근점으로", pick.approach_pose(), config.LINE_V, config.LINE_A)],
+                                 config.GRIP_TCP)
+    opening = ("gripper", f"그리퍼 {config.OPEN_WIDTH_MM:g} mm 열기", config.OPEN_WIDTH_MM)
+    guard = grip_guard.make("step1")
+    try:
+        first = True
+        while True:
+            print(f"\n===== {pick_name} =====")
+            for index, action in enumerate(pick_stage):
+                run_action(robot, retry_approach if index == 0 and not first else action)
+            first = False
+            if guard.held() is False:
+                run_action(robot, opening)
+                run_action(robot, back_out)
+                guard.wait_operator("붓", "붓을 잡지 못했어요. 붓을 거치대에 바르게 꽂고 확인을 누르세요.")
+                continue
+            print(f"\n===== {paint_name} =====")
+            for action in paint_stage:
+                run_action(robot, action)
+            if guard.held() is False:
+                run_action(robot, opening)
+                guard.wait_operator("붓", "붓을 옮기다 떨어뜨렸어요. 붓을 거치대에 다시 꽂고 확인을 누르세요. 붓칠을 다시 합니다.")
+                continue
+            break
+        print(f"\n===== {return_name} =====")
+        for action in return_stage:
             run_action(robot, action)
+    finally:
+        guard.close()
 
 
 def run_brush_oil(robot, confirm=True):

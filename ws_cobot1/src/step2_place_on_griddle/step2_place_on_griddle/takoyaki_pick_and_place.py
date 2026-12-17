@@ -64,10 +64,10 @@ OPEN_CMD = "450"                           # 열기 45mm (공 30mm 양옆 7.5mm 
 # 2026-12-16 사용자 요청: step3·4 와 비슷한 속도로 (위험한 부분 제외). 전체 속도 30 → 50% (step3·4 와 같은 비율) 로 올리고,
 #   이동 높이 이동·홈 관절 이동은 그만큼 빨라지게 두고 (실제 18 → 30 mm/s, step4 이동과 같음),
 #   공에 다가가 잡기·들어 올리기와 순응제어 내려놓기는 실제 속도가 예전(30%)과 같도록 값을 0.6 배로 낮춤.
-VEL_MOVE, ACC_MOVE = [60, 30], [60, 30]    # 이동 높이에서 이동 (실제 = 값 × 전체 속도%)
+VEL_MOVE, ACC_MOVE = [90, 45], [90, 45]    # 이동 높이에서 이동 (실제 = 값 × 전체 속도%). 예전 [60, 30]  # 2026-12-17 HMI: 이동만 하는 구간 1.5배 (잡기·놓기·찌르기 구간은 그대로)
 VEL_SLOW, ACC_SLOW = [12, 6], [12, 6]      # 잡으러 내려가기 / 들어 올리기 (예전 [20, 10] @30% 와 실제 같은 속도)
 VEL_PLACE, ACC_PLACE = [6, 6], [6, 6]      # 판에 내려놓기, 순응제어 중 (예전 [10, 10] @30% 와 실제 같은 속도)
-VEL_J, ACC_J = 40, 40                      # 홈 관절 이동 (예전 30, step3 관절 이동과 같은 값)
+VEL_J, ACC_J = 60, 60                      # 홈 관절 이동 (예전 40)  # 2026-12-17 HMI: 이동만 하는 구간 1.5배 (잡기·놓기·찌르기 구간은 그대로)
 # 전체 속도 비율 (%) = 펜던트 속도 슬라이더와 같은 기능. 모든 동작에 곱해짐
 # 실행할 때 숫자를 붙이면 그 값으로: ros2 run step2_place_on_griddle takoyaki_pick_and_place 50
 OP_SPEED = 50
@@ -136,7 +136,7 @@ def main(args=None):
     try:
         import DSR_ROBOT2
         from DSR_ROBOT2 import (
-            movej, movel, get_current_posx,
+            movej, movel, get_current_posx, get_current_posj, check_motion, amovel, amovej,
             task_compliance_ctrl, release_compliance_ctrl,
         )
         from DR_common2 import posj, posx
@@ -151,13 +151,55 @@ def main(args=None):
     # 확인 없이 다음 명령으로 넘어가면 예상 못 한 대각선 경로로 움직임 -> 거부되면 즉시 중단
     _movel_raw, _movej_raw = movel, movej
 
-    def movel(pos, **kw):
-        if _movel_raw(pos, **kw) != 0:
+    # HMI STOP(일시정지)·정지가 걸리면 movel/movej 가 목표 도착 전에 돌아와 다음 단계로 넘어감 (2026-12-16 실기).
+    # → 목표에 실제로 도착할 때까지 기다린다. START 로 다시 움직이면 이어서 진행, 오래 멈춰 있으면 중단.
+    ARRIVE_MM, ARRIVE_DEG = 1.0, 0.5
+    IDLE_GIVE_UP = 60.0     # 안 움직이는데 도착 못 한 채 이만큼 지나면 중단 (비상정지 등)
+
+    def wait_arrival(target, joint):
+        sent = time.time()
+        moved = False
+        idle_since = None
+        warned = False
+        while True:
+            if joint:
+                now = get_current_posj()
+                gap = max(abs(a - b) for a, b in zip(now, target))
+                if gap <= ARRIVE_DEG:
+                    return
+            else:
+                now = get_current_posx()[0]
+                gap = max(abs(a - b) for a, b in zip(now[:3], target[:3]))
+                if gap <= ARRIVE_MM:
+                    return
+            moving = check_motion() != 0
+            moved = moved or moving
+            if not moving and not moved and time.time() - sent < 1.5:
+                pass                         # 비동기 이동 명령 직후: 아직 출발 전
+            elif not moving:                 # 멈춰 있는데 도착 못 함 = 일시정지 또는 정지됨
+                idle_since = idle_since or time.time()
+                if not warned:
+                    log.warn(f"목표 도착 전 정지 (남은 {gap:.1f}) - START 하면 이어서 진행")
+                    warned = True
+                if time.time() - idle_since > IDLE_GIVE_UP:
+                    raise RuntimeError(f"목표 미도달 · 정지됨 - 그 자리에서 중단: {[round(v, 1) for v in target]}")
+            else:
+                idle_since = None            # START 로 다시 움직이는 중
+            time.sleep(0.1)
+
+    # 2026-12-17 HMI: 도착을 기다리는 이동은 비동기(amovel/amovej)로 보낸다. 동기 이동은 끝날 때까지 드라이버를 붙잡아
+    # 그동안 제어권·상태 신호와 HMI STOP(일시정지)까지 멈췄다 (가스 켜기 실기). 도착 확인은 wait_arrival 이 한다.
+    # 도착을 기다리지 않는 순응제어 이동(arrive=False)만 예전처럼 동기로 보낸다.
+    def movel(pos, arrive=True, **kw):
+        if (amovel if arrive else _movel_raw)(pos, **kw) != 0:
             raise RuntimeError(f"직선 이동 실패(도달 불가 등) - 그 자리에서 중단: {[round(v, 1) for v in pos]}")
+        if arrive:
+            wait_arrival(list(pos), joint=False)
 
     def movej(pos, **kw):
-        if _movej_raw(pos, **kw) != 0:
+        if amovej(pos, **kw) != 0:
             raise RuntimeError(f"관절 이동 실패 - 그 자리에서 중단: {[round(v, 1) for v in pos]}")
+        wait_arrival(list(pos), joint=True)
 
     try:
         poses = load_poses(log)
@@ -184,7 +226,8 @@ def main(args=None):
                 DSR_ROBOT2._ros2_get_current_tcp, DSR_ROBOT2._ros2_get_current_tool,
                 DSR_ROBOT2._ros2_set_robot_mode, DSR_ROBOT2._ros2_get_current_posx,
                 DSR_ROBOT2._ros2_task_compliance_ctrl, DSR_ROBOT2._ros2_release_compliance_ctrl,
-                DSR_ROBOT2._ros2_change_operation_speed, DSR_ROBOT2._ros2_get_robot_mode):
+                DSR_ROBOT2._ros2_change_operation_speed, DSR_ROBOT2._ros2_get_robot_mode,
+                DSR_ROBOT2._ros2_check_motion, DSR_ROBOT2._ros2_get_current_posj):  # 도착 확인용 (HMI STOP/START)
         while not cli.wait_for_service(timeout_sec=1.0):
             log.info(f"waiting for service {cli.srv_name} ...")
     time.sleep(1.0)
@@ -267,21 +310,49 @@ def main(args=None):
         time.sleep(GRIP_WAIT)
 
     # ---------------------------------------------------- 이동 도우미
-    def go(p, z=None, vel=VEL_MOVE, acc=ACC_MOVE):
+    def go(p, z=None, vel=VEL_MOVE, acc=ACC_MOVE, arrive=True):
         """교시 자세 p 의 x, y, 자세를 그대로 쓰고 높이만 z 로"""
         x, y, pz, a, b, c = p
-        movel(posx(x, y, pz if z is None else z, a, b, c), vel=vel, acc=acc)
+        movel(posx(x, y, pz if z is None else z, a, b, c), arrive=arrive, vel=vel, acc=acc)
+
+    # 2026-12-17 HMI: 잡기 확인. 못 잡거나 옮기다 떨어뜨리면 그리퍼를 열고 이동 높이에서 기다린 뒤
+    # HMI 팝업에서 [다시 잡기] 를 누르면 그 공을 처음부터 다시 집는다. [공정 중단] 이면 GripAbort(RuntimeError) 로 종료.
+    def lost(i, text):
+        release()
+        cur = get_current_posx()[0]
+        if cur[2] < travel_z - 1.0:                        # 지금 자리에서 이동 높이까지의 절반만 수직 상승 (동선 줄이기)
+            movel(posx(cur[0], cur[1], (cur[2] + travel_z) / 2, *cur[3:]), vel=VEL_SLOW, acc=ACC_SLOW)
+        guard.wait_operator(f"타코야키 {i + 1}", text)
 
     def pick(i):
         p = PICK[i]
-        log.info(f"  Pick  {i}  {[round(v, 1) for v in p]}")
-        release()                                          # 45mm 로 벌린 채로 이동
-        go(p, travel_z)
-        go(p, p[2] + PICK_APPROACH_DZ)                     # 공 80mm 위 (수직으로 내려옴)
-        go(p, vel=VEL_SLOW, acc=ACC_SLOW)                  # 80mm 를 수직으로 천천히 → 교시한 잡는 자세
-        grip()                                             # 28mm / 2.5N
-        go(p, p[2] + PICK_APPROACH_DZ, vel=VEL_SLOW, acc=ACC_SLOW)   # 수직으로 천천히 빠져나옴
-        go(p, travel_z)
+        again = False                                      # 잡기 실패 뒤: 공 바로 위에 있으므로 이동 높이로 안 올라감
+        while True:
+            log.info(f"  Pick  {i}  {[round(v, 1) for v in p]}" + (" (다시 잡기)" if again else ""))
+            if not again:
+                release()                                  # 45mm 로 벌린 채로 이동
+                go(p, travel_z)
+            again = True
+            go(p, p[2] + PICK_APPROACH_DZ)                 # 공 80mm 위 (수직으로 내려옴)
+            go(p, vel=VEL_SLOW, acc=ACC_SLOW)              # 80mm 를 수직으로 천천히 → 교시한 잡는 자세
+            grip()                                         # 28mm / 2.5N
+            if guard.held() is False:
+                lost(i, f"타코야키 {i + 1}번째를 잡지 못했어요. 공을 제자리에 다시 놓고 확인을 누르세요.")
+                continue
+            go(p, p[2] + PICK_APPROACH_DZ, vel=VEL_SLOW, acc=ACC_SLOW)   # 수직으로 천천히 빠져나옴
+            if guard.held() is False:
+                lost(i, f"타코야키 {i + 1}번째를 들어 올리다 떨어뜨렸어요. 공을 제자리에 다시 놓고 확인을 누르세요.")
+                continue
+            go(p, travel_z)
+            return
+
+    def carry(i):
+        """집은 공을 놓을 칸 위(이동 높이)까지. 가는 동안 떨어뜨렸으면 False."""
+        go(PLACE[i], travel_z)
+        if guard.held() is False:
+            lost(i, f"타코야키 {i + 1}번째를 옮기다 떨어뜨렸어요. 공을 원래 자리에 다시 놓고 확인을 누르세요.")
+            return False
+        return True
 
     def place(i):
         p = PLACE[i]
@@ -292,7 +363,7 @@ def main(args=None):
             task_compliance_ctrl(COMPLIANCE_STX)
             time.sleep(0.3)
         try:
-            go(p, vel=VEL_PLACE, acc=ACC_PLACE)            # 교시한 놓는 자세
+            go(p, vel=VEL_PLACE, acc=ACC_PLACE, arrive=not USE_COMPLIANCE)  # 교시한 놓는 자세 (순응제어 중엔 밀려서 정확히 도착 안 할 수 있음)
             release()
         finally:
             if USE_COMPLIANCE:
@@ -303,6 +374,8 @@ def main(args=None):
 
     # ---------------------------------------------------- 실행
     home = posj(0.0, 0.0, 90.0, 0.0, 90.0, 0.0)
+    from robot_common.grip_guard import GripGuard
+    guard = GripGuard("step2", node)
     try:
         setup_tool_tcp()
         prepare_gripper()                              # 서비스가 없으면 움직이기 전에 중단
@@ -326,6 +399,8 @@ def main(args=None):
         for i in range(n):
             log.info(f"[{i + 1}/{n}] pick {i} -> place {i}")
             pick(i)
+            while not carry(i):
+                pick(i)
             place(i)
 
         # 돌아올 때도 이동 높이에서 home 바로 위까지 수평 이동 → 수직으로 내려감
@@ -343,6 +418,7 @@ def main(args=None):
     else:
         failed = False
     finally:
+        guard.close()
         grip_node.destroy_node()
         node.destroy_node()
         rclpy.shutdown()

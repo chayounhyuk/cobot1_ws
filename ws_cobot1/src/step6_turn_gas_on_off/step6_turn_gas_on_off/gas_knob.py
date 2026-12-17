@@ -59,11 +59,12 @@ COMPLIANCE_STX = [300, 300, 3000, 200, 200, 400]
 # ---------------------------------------------------------------- 속도  [직선 mm/s, 회전 deg/s]
 # 2026-12-16 사용자 요청: 2배 빠르게 (위험한 부분 제외). 전체 속도 30 → 60% 로 올려 홈 이동·상승·수평 이동·복귀는 2배,
 #   손잡이 80 mm 위에서 쥐는 자리까지 내려가기와 순응제어로 돌리기는 값을 절반으로 해서 실제 속도를 예전과 같게 둠.
-VEL_MOVE, ACC_MOVE = [60, 30], [60, 30]    # 이동 높이에서 이동 (실제 = 값 × 전체 속도%)
+VEL_MOVE, ACC_MOVE = [90, 45], [90, 45]    # 이동 높이에서 이동 (실제 = 값 × 전체 속도%). 예전 [60, 30]  # 2026-12-17 HMI: 이동만 하는 구간 1.5배 (잡기·놓기·찌르기 구간은 그대로)
 VEL_SLOW, ACC_SLOW = [20, 10], [20, 10]    # 홈 위 상승·하강, 손잡이 위로 정렬, 놓은 뒤 올라오기
 VEL_KNOB, ACC_KNOB = [10, 5], [10, 5]      # 손잡이로 마지막 80 mm 내려가기 (예전 [20, 10] @30% 와 실제 같은 속도)
-VEL_TURN, ACC_TURN = [5, 10], [5, 10]      # 손잡이 돌리기, 순응제어 중 (예전 [10, 20] @30% 와 실제 같은 속도, 6 deg/s)
-VEL_J, ACC_J = 30, 30
+VEL_TURN, ACC_TURN = [5, 30], [5, 30]      # 손잡이 돌리기, 순응제어 중. 2026-12-17 HMI 사용자 지정 회전 10 → 30 (실제 6 → 18 deg/s @60%)
+VEL_WRIST, ACC_WRIST = [20, 50], [20, 50]  # 2026-12-17 HMI: 손잡이 위 공중에서 손목만 ±90도 (예전 VEL_SLOW 회전 10 → 50, 실제 6 → 30 deg/s)
+VEL_J, ACC_J = 45, 45  # 예전 30  # 2026-12-17 HMI: 이동만 하는 구간 1.5배 (잡기·놓기·찌르기 구간은 그대로)
 OP_SPEED = 60                               # 전체 속도 % (실행 인자로 덮어씀, 예전 30)
 
 HOME_J = [0.0, 0.0, 90.0, 0.0, 90.0, 0.0]
@@ -146,7 +147,8 @@ def main(args=None):
     DR_init.__dsr__node = node
     try:
         from DSR_ROBOT2 import (
-            movej, movel, get_current_posx, task_compliance_ctrl, release_compliance_ctrl,
+            movej, movel, get_current_posx, get_current_posj, check_motion, amovel, amovej,
+            task_compliance_ctrl, release_compliance_ctrl,
         )
         from DR_common2 import posj, posx
         import DSR_ROBOT2
@@ -161,7 +163,8 @@ def main(args=None):
                 DSR_ROBOT2._ros2_get_current_tool, DSR_ROBOT2._ros2_get_current_tcp,
                 DSR_ROBOT2._ros2_change_operation_speed, DSR_ROBOT2._ros2_movej, DSR_ROBOT2._ros2_movel,
                 DSR_ROBOT2._ros2_get_current_posx, DSR_ROBOT2._ros2_task_compliance_ctrl,
-                DSR_ROBOT2._ros2_release_compliance_ctrl, DSR_ROBOT2._ros2_get_robot_mode):
+                DSR_ROBOT2._ros2_release_compliance_ctrl, DSR_ROBOT2._ros2_get_robot_mode,
+                DSR_ROBOT2._ros2_check_motion, DSR_ROBOT2._ros2_get_current_posj):  # 도착 확인용 (HMI STOP/START)
         while not cli.wait_for_service(timeout_sec=1.0):
             log.info(f"서비스 기다리는 중 {cli.srv_name} ...")
     time.sleep(1.0)
@@ -215,13 +218,72 @@ def main(args=None):
     # 이동이 거부되면(도달 불가 등) 다음 명령으로 넘어가지 않고 그 자리에서 중단
     _movel_raw, _movej_raw = movel, movej
 
-    def movel(pos, **kw):
-        if _movel_raw(pos, **kw) != 0:
+    # HMI STOP(일시정지)이 걸리면 movel/movej 가 목표 도착 전에 돌아와 다음 동작으로 넘어간다 (step2 2026-12-16 실기).
+    # → 목표에 실제로 도착할 때까지 기다린다. START 로 다시 움직이면 이어서 진행, 오래 멈춰 있으면 중단.
+    # 손목만 도는 이동(위치 같음)이 있어 자세 각도도 본다 (B = 180 에서는 A, C 값이 다르게 나와도 같은 자세라 회전 행렬로 비교).
+    ARRIVE_MM, ARRIVE_DEG = 1.0, 0.5
+    IDLE_GIVE_UP = 60.0     # 안 움직이는데 도착 못 한 채 이만큼 지나면 중단 (비상정지 등)
+
+    def zyz(a, b, c):
+        import math
+        a, b, c = (math.radians(v) for v in (a, b, c))
+        ca, sa, cb, sb, cc, sc = math.cos(a), math.sin(a), math.cos(b), math.sin(b), math.cos(c), math.sin(c)
+        return [[ca * cb * cc - sa * sc, -ca * cb * sc - sa * cc, ca * sb],
+                [sa * cb * cc + ca * sc, -sa * cb * sc + ca * cc, sa * sb],
+                [-sb * cc, sb * sc, cb]]
+
+    def angle_between(p, q):
+        import math
+        r, s = zyz(*p[3:6]), zyz(*q[3:6])
+        trace = sum(r[i][k] * s[i][k] for i in range(3) for k in range(3))
+        return math.degrees(math.acos(max(-1.0, min(1.0, (trace - 1) / 2))))
+
+    def wait_arrival(target, joint):
+        sent = time.time()
+        moved = False
+        idle_since = None
+        warned = False
+        while True:
+            if joint:
+                now = get_current_posj()
+                gap = max(abs(a - b) for a, b in zip(now, target))
+                arrived = gap <= ARRIVE_DEG
+            else:
+                now = get_current_posx()[0]
+                gap = max(abs(a - b) for a, b in zip(now[:3], target[:3]))
+                turn = angle_between(now, target)
+                arrived = gap <= ARRIVE_MM and turn <= ARRIVE_DEG
+                gap = max(gap, turn)
+            if arrived:
+                return
+            moving = check_motion() != 0
+            moved = moved or moving
+            if not moving and not moved and time.time() - sent < 1.5:
+                pass                         # 비동기 이동 명령 직후: 아직 출발 전
+            elif not moving:                 # 멈춰 있는데 도착 못 함 = 일시정지 또는 정지됨
+                idle_since = idle_since or time.time()
+                if not warned:
+                    log.warn(f"목표 도착 전 정지 (남은 {gap:.1f}) - START 하면 이어서 진행")
+                    warned = True
+                if time.time() - idle_since > IDLE_GIVE_UP:
+                    raise RuntimeError(f"목표 미도달 · 정지됨 - 그 자리에서 중단: {[round(v, 1) for v in target]}")
+            else:
+                idle_since = None            # START 로 다시 움직이는 중
+            time.sleep(0.1)
+
+    # 2026-12-17 HMI: 도착을 기다리는 이동은 비동기(amovel/amovej)로 보낸다. 동기 이동은 끝날 때까지 드라이버를 붙잡아
+    # 그동안 제어권·상태 신호와 HMI STOP(일시정지)까지 멈췄다 (가스 켜기 실기). 도착 확인은 wait_arrival 이 한다.
+    # 도착을 기다리지 않는 순응제어 이동(arrive=False)만 예전처럼 동기로 보낸다.
+    def movel(pos, arrive=True, **kw):
+        if (amovel if arrive else _movel_raw)(pos, **kw) != 0:
             raise RuntimeError(f"직선 이동 실패 - 그 자리에서 중단: {[round(v, 1) for v in pos]}")
+        if arrive:
+            wait_arrival(list(pos), joint=False)
 
     def movej(pos, **kw):
-        if _movej_raw(pos, **kw) != 0:
+        if amovej(pos, **kw) != 0:
             raise RuntimeError(f"관절 이동 실패 - 그 자리에서 중단: {[round(v, 1) for v in pos]}")
+        wait_arrival(list(pos), joint=True)
 
     grip_node = rclpy.create_node("gas_knob_gripper")
     grip_cli = grip_node.create_client(SetCommand, GRIPPER_SERVICE)
@@ -270,7 +332,7 @@ def main(args=None):
         movel(posx(*go[1]), vel=VEL_MOVE, acc=ACC_MOVE)
         for pose in go[2:]:
             log.info("이동 높이에서 손목만 켜진 손잡이 방향으로 +90도")
-            movel(posx(*pose), vel=VEL_SLOW, acc=ACC_SLOW)
+            movel(posx(*pose), vel=VEL_WRIST, acc=ACC_WRIST)
         movel(posx(*above), vel=VEL_SLOW, acc=ACC_SLOW)
         log.info(f"손잡이로 수직 하강 {start}")
         movel(posx(*start), vel=VEL_KNOB, acc=ACC_KNOB)
@@ -282,7 +344,7 @@ def main(args=None):
         complied = True
         time.sleep(0.3)
         log.info(f"툴 Z {deg:+g}도 회전")
-        movel(posx(*end), vel=VEL_TURN, acc=ACC_TURN)
+        movel(posx(*end), arrive=False, vel=VEL_TURN, acc=ACC_TURN)  # 순응제어 중엔 손잡이에 막혀 정확히 도착 안 할 수 있음
         open_gripper()
         release_compliance_ctrl()
         complied = False
@@ -292,7 +354,7 @@ def main(args=None):
         movel(posx(cur[0], cur[1], travel_z, *end[3:]), vel=VEL_SLOW, acc=ACC_SLOW)
         for pose in back[:-1]:
             log.info("이동 높이에서 손목을 돌린 만큼 되돌림 (-90도, 꺼진 손잡이 방향)")
-            movel(posx(*pose), vel=VEL_SLOW, acc=ACC_SLOW)
+            movel(posx(*pose), vel=VEL_WRIST, acc=ACC_WRIST)
         log.info("이동 높이로 home 위까지 간 뒤 수직으로 내려가 home 복귀")
         movel(posx(*back[-1]), vel=VEL_MOVE, acc=ACC_MOVE)
         movel(posx(*home_x), vel=VEL_SLOW, acc=ACC_SLOW)

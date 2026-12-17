@@ -197,6 +197,8 @@ def drl(kind, target, joints, points, fast=False):
         raise ValueError("실물 동작 종류 오류")
     speed = CYCLE_JOINT_V if kind == "joint" else real_config.TURN_V
     accel = real_config.TURN_A
+    if kind == "joint" and points == "flip":  # 통 뒤집기·되돌리기 J6 회전 (2026-12-17 HMI)
+        speed, accel = real_config.FLIP_V, real_config.FLIP_A
     if kind == "spline":
         speed, accel = k.shake_limits(fast)
     return f"{command}, vel={speed}, acc={accel}, mod=DR_MV_MOD_ABS)"

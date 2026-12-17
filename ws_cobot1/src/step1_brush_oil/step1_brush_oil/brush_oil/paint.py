@@ -54,9 +54,17 @@ def tip_pose(x, y, z, angles):
     return [x, y, z, angles[0], angles[1], angles[2]]
 
 
-def swing_degree(index):
-    """index번째(0부터) 구멍의 J6 흔들기 각도(도)를 반환한다. 마지막 구멍만 LAST_HOLE_SWING_DEG를 쓴다."""
-    if index == len(config.HOLES) - 1:
+def painted_holes():
+    """칠할 구멍 [(이름, 자세)]: CELL_ORDER(step2 놓는 순서) 앞에서 BALLS 개 (2026-12-17 HMI)."""
+    if not 1 <= config.BALLS <= len(config.CELL_ORDER):
+        raise ValueError(f"칠할 칸 수는 1~{len(config.CELL_ORDER)}: {config.BALLS}")
+    holes = dict(config.HOLES)
+    return [(name, holes[name]) for name in config.CELL_ORDER[:config.BALLS]]
+
+
+def swing_degree(name):
+    """구멍 name 의 J6 흔들기 각도(도). SLOW_SWING_HOLE(A 칸)만 LAST_HOLE_SWING_DEG를 쓴다."""
+    if name == config.SLOW_SWING_HOLE:
         return config.LAST_HOLE_SWING_DEG
     return config.SWING_DEG
 
@@ -109,8 +117,7 @@ def paint_steps():
         rise = list(start)
         rise[2] = high_z
         steps.append(("move", "붓 집기 끝에서 이동 높이로 수직 이동", rise, config.AIR_V, config.LINE_A))
-    for index in range(len(config.HOLES)):
-        name, hole = config.HOLES[index]
+    for index, (name, hole) in enumerate(painted_holes()):
         above = tip_pose(hole[0], hole[1], height, angles)
         if index == 0:
             high_above = tip_pose(hole[0], hole[1], high_z, angles)
@@ -121,7 +128,7 @@ def paint_steps():
                               config.LINE_A))
         else:
             steps.append(("move", f"{config.PAN}판 {name} 위로 수평 이동", above, config.AIR_V, config.LINE_A))
-        steps.extend(hole_steps(name, hole, height, angles, swing_degree(index)))
+        steps.extend(hole_steps(name, hole, height, angles, swing_degree(name)))
     return steps
 
 

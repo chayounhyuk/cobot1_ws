@@ -18,4 +18,5 @@ TURN_A = 10  # 손목 회전 가속도(도/s²)
 # 로봇 전체 속도 비율(%, 펜던트 속도 슬라이더와 같은 값). 제어기에 남아서 앞에 실행한 프로그램(step2·가스 30%, 붓 50% 등)
 # 값을 따라가므로 step3·4 는 시작할 때 이 값으로 다시 정한다. 2026-12-16 사용자가 "속도 괜찮다"고 한 실행이 50% 였음
 # (step4 힘 기록의 꽂기·후퇴 시간으로 확인). 아래 각 단계의 속도(mm/s, 도/s)는 이 비율이 곱해진 값으로 움직인다.
-OPERATION_SPEED = 50
+from robot_common.speed import scenario_speed  # noqa: E402
+OPERATION_SPEED = scenario_speed(50)  # 2026-12-17 HMI: launch speed:= 가 있으면 그 값 (step4 도 이 값을 씀)

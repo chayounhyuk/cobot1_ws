@@ -19,7 +19,9 @@ def _line(pose, v=None, a=None):
 
 
 def _stages(stages):
-    return "".join(_line(goal) for _, _, goal in stages)
+    """마지막 구간(찍기 직전 / 거치대 위로 다가가기)은 NEAR 속도 (2026-12-17 HMI: 이동 구간만 빠르게)."""
+    last = len(stages) - 1
+    return "".join(_line(goal, *((_v(c.NEAR_V), _v(c.NEAR_A)) if i == last else ())) for i, (_, _, goal) in enumerate(stages))
 
 
 def _baseline():
@@ -78,7 +80,7 @@ def release(p):
     """포장대 위 → BOX 하강 → Z −DROP → 송곳 축 후퇴 (힘 기록) → SAFE_Z 이상."""
     tag = f"PACK {p.name}"
     ax = c.axis(p.drop)
-    return (f'tp_log("{tag}: down to box")\n' + _line(p.box) + _line(p.drop, v=c.DROP_V, a=c.GUARD_A)
+    return (f'tp_log("{tag}: down to box")\n' + _line(p.box, _v(c.NEAR_V), _v(c.NEAR_A)) + _line(p.drop, v=c.DROP_V, a=c.GUARD_A)
             + f'tp_log("{tag}: release")\n' + _baseline()
             + f"""ax = [{_num(ax)}]
 amovel(posx({_num(p.out)}), v={c.RELEASE_V}, a={c.GUARD_A}, ref=DR_BASE)

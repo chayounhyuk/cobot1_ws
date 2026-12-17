@@ -257,9 +257,20 @@ def report_release(log, p):
             print(f"    {low:2d}~{low + 2:2d} mm  축 {f + 0.0:+6.1f} N  |ΔF| {m:5.1f} N  {'#' * min(40, int(abs(f) * 4))}")
 
 
+DRL_SETTLE = 1.0  # s, 앞 DRL 이 끝난 뒤 다음 DRL 을 보내기 전 쉬는 시간
+FORCE_SAMPLE_GAP = 0.05  # s, PC 힘 기록 간격 (예전 0 = 쉬지 않음)
+_last_drl_end = -1e9
+
+
 def run_drl(robot, code, log=None, phase=""):
     """DRL 하나를 보내고 끝날 때까지 기다린다. 기다리는 동안 힘을 기록한다. 끝난 뒤 (관절각, 좌표)."""
     from step3_flip_with_awl.common.checks import read_pose
+    # 2026-12-17 HMI: 앞 DRL 이 끝나자마자(0.1~0.3초) 다음 DRL 을 보내면 드라이버가 drl_start 에서 멈춘 적이 있다
+    # (실기: T1-0 끝 직후 드라이버 무응답 → step4 실패). 앞 프로그램이 끝난 뒤 DRL_SETTLE 초는 쉬고 보낸다.
+    global _last_drl_end
+    wait = DRL_SETTLE - (time.monotonic() - _last_drl_end)
+    if wait > 0:
+        time.sleep(wait)
     robot.check_controller()
     robot.start(code)
     begin, last, playing = time.monotonic(), 0.0, False
@@ -275,9 +286,13 @@ def run_drl(robot, code, log=None, phase=""):
             if now - begin > 300:
                 raise SystemExit("5분 넘게 끝나지 않음. 로봇 상태를 확인하세요.")
         if log:
+            # 2026-12-17 HMI: 쉬지 않고 기록하면 초당 약 470번 x 2 조회가 드라이버에 몰림. 실기에서 긴 DRL 이 끝나는 순간
+            # 드라이버가 두 번 멈춤(no-step). 힘 기록은 PC 기록용(보호 정지는 DRL 안에서) → 초당 약 20번으로 줄임.
             log.sample(phase)
+            time.sleep(FORCE_SAMPLE_GAP)
         else:
             time.sleep(0.1)
+    _last_drl_end = time.monotonic()
     if not playing:
         raise SystemExit("실행 상태를 확인하지 못했습니다. DRL 시작 오류 가능")
     return read_pose(robot.call)

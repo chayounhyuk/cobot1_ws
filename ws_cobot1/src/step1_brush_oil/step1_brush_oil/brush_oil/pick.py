@@ -61,6 +61,10 @@ def open_steps():
 
 def enter_steps():
     """접근점에서 파지점까지 직선으로 들어가는 단계를 반환한다."""
+    if 0 < config.NEAR_MM < config.APPROACH_MM:  # 빠르게 가다가 마지막 NEAR_MM 은 천천히
+        return [("move", f"붓으로 {config.APPROACH_MM - config.NEAR_MM:g} mm 빠르게 진입",
+                 moved(config.BRUSH_GRIP, 0.0, -config.NEAR_MM, 0.0), config.ENTRY_FAST_V, config.LINE_A),
+                ("move", f"마지막 {config.NEAR_MM:g} mm 천천히 진입", grip_pose(), config.LINE_V, config.LINE_A)]
     return [("move", f"붓으로 {config.APPROACH_MM:g} mm 진입", grip_pose(), config.LINE_V, config.LINE_A)]
 
 

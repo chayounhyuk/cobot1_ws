@@ -135,14 +135,42 @@ def run_cell(robot, name, *, step=False, use_cache=False):
           "안전 정지 여부는 펜던트 로그(reached / SAFETY STOP)에도 표시됩니다.")
 
 
-def trial(robot, cells=c.ORDER, *, step=False, use_cache=False):
-    """TCP 준비 후 칸들을 차례로 실행한다. 한 칸이라도 실패하면 그 자리에서 멈춘다."""
+class SkewerLost(RuntimeError):
+    """뒤집는 중 송곳을 떨어뜨렸고 작업자가 [다시 잡기] 를 눌렀다. cells: 다시 할 칸(이 칸부터)."""
+    def __init__(self, cells):
+        super().__init__("송곳 다시 집기")
+        self.cells = cells
+
+
+def trial(robot, cells=c.ORDER, *, step=False, use_cache=False, grip_check=False):
+    """TCP 준비 후 칸들을 차례로 실행한다. 한 칸이라도 실패하면 그 자리에서 멈춘다.
+
+    grip_check (2026-12-17 HMI): 칸마다 끝난 뒤 RG2 잡음 신호를 본다. 떨어뜨렸으면 그리퍼를 열고 HMI 팝업 답을 기다린 뒤
+    SkewerLost(이 칸부터) 를 올려 송곳 집기부터 다시 하게 한다.
+    """
     roll.prepare_tcp(robot, True)
     roll.describe()
     print(f"실물 굴리기 {len(cells)}칸: {' → '.join(cells)}. Ctrl+C는 로봇을 멈추지 않습니다.")
-    for index, name in enumerate(cells, 1):
-        print(f"\n=== [{index}/{len(cells)}] {name} ===")
-        run_cell(robot, name, step=step, use_cache=use_cache)
+    guard = None
+    if grip_check:
+        from robot_common import grip_guard
+        guard = grip_guard.make("step3")
+    try:
+        for index, name in enumerate(cells, 1):
+            print(f"\n=== [{index}/{len(cells)}] {name} ===")
+            run_cell(robot, name, step=step, use_cache=use_cache)
+            if guard and guard.held() is False:
+                from ..pick.config import OPEN_CMD, GRIP_WAIT
+                import time
+                robot.check_controller()
+                robot.gripper(OPEN_CMD)
+                time.sleep(GRIP_WAIT)
+                guard.wait_operator("송곳", f"{name} 칸을 뒤집다 송곳을 떨어뜨렸어요. 송곳을 거치대에 다시 놓고 확인을 누르세요. "
+                                    "송곳을 다시 집고 이 칸부터 다시 합니다.")
+                raise SkewerLost(list(cells[index - 1:]))
+    finally:
+        if guard:
+            guard.close()
     print("\n모든 칸 완료. 송곳을 쥔 채 경유 자세에서 정지했습니다.")
 
 

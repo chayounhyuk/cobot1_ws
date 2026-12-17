@@ -101,7 +101,7 @@ class RobotLink:
         self.call(self.srv.DrlStart, "drl/drl_start", robot_system=0, code=code)
         print("시작 요청 승인. 컨트롤러 독립 실행 중")
 
-    def wait_for_finish(self, target, recorder, *, timeout_sec=120):
+    def wait_for_finish(self, target, recorder, *, timeout_sec=600):  # HMI STOP 이 길어도 실패로 끝나지 않게 120 → 600 (2026-12-17 HMI)
         """실행과 정지 후 목표(check_result)를 확인한다. timeout_sec(초)가 None이면 전체 대기만 무제한이며 통신은 재시도하지 않는다.
 
         recorder: 기다리는 동안 collect(초)를 부를 객체(없으면 None). 정지 감지 시각을 recorder.end에 남긴다.

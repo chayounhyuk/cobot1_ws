@@ -7,12 +7,12 @@ ENV = {"PYTHONUNBUFFERED": "1"}   # 터미널에 출력이 바로 보이게
 CELLS = ("T1-0", "T1-1", "T1-2", "T1-3")   # step2 의 place 0~3 = 판 T1 의 T1-0~3
 
 
-def chain(steps):
+def chain(steps, env=None):
     """[(이름, 명령)] 을 앞 단계가 종료 코드 0 으로 끝났을 때만 차례로 실행하는 launch 동작 목록.
 
     ros2 run 을 그대로 실행한다 (Node 동작은 --ros-args 를 붙여 각 단계의 argparse 가 거부한다).
     """
-    procs = [ExecuteProcess(cmd=cmd, name=name, output="screen", emulate_tty=True, additional_env=ENV)
+    procs = [ExecuteProcess(cmd=cmd, name=name, output="screen", emulate_tty=True, additional_env={**ENV, **(env or {})})
              for name, cmd in steps]
     actions = [procs[0]]
     for index, proc in enumerate(procs):

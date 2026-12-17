@@ -62,7 +62,7 @@ def finish_plan(robot, grip, joints, aligned, cycles):
         current = target
         pose = robot.forward(current)
         checks.check_values(pose)
-        moves.append((f"J6 {delta:+g}도", "joint", pose, current, None))
+        moves.append((f"J6 {delta:+g}도", "joint", pose, current, "flip"))  # flip: 뒤집기 속도 (real.drl)
 
     current, pose = list(joints), list(grip)
     height = TAUGHT_BOX[2]  # 소스통과 같은 Base 절대 높이(mm)

@@ -234,12 +234,12 @@ class PickRobot:
         from onrobot_rg_msgs.srv import SetCommand
         self.call(SetCommand, GRIPPER_SERVICE, command=command)
 
-    def wait_for_finish(self, target, recorder, *, timeout_sec=120):
+    def wait_for_finish(self, target, recorder, *, timeout_sec=600):  # HMI STOP 이 길어도 실패로 끝나지 않게 120 → 600 (2026-12-17 HMI)
         """실행과 정지 후 목표를 확인한다. timeout_sec(초)가 None이면 전체 대기만 무제한이며 통신은 재시도하지 않는다."""
         joints, pose = self.wait_stopped(recorder, timeout_sec=timeout_sec)
         check_result(joints, pose, target)
 
-    def wait_stopped(self, recorder, *, timeout_sec=120):
+    def wait_stopped(self, recorder, *, timeout_sec=600):  # HMI STOP 이 길어도 실패로 끝나지 않게 120 → 600 (2026-12-17 HMI)
         """DRL 이 실행된 뒤 정지할 때까지 기다리고 관절각과 좌표를 돌려준다."""
         # 시작 직후에는 이전 STOP이 보일 수 있어 PLAY가 나타날 시간을 준다.
         begin = time.monotonic()
@@ -295,10 +295,58 @@ def close_gripper(robot):
 
 
 def run_steps(robot, steps, target, recorder):
-    """DRL 과 그리퍼 명령을 차례로 실행한다. 각 DRL 이 끝나면 정지 위치를 확인하고 틀리면 다음 단계를 막는다."""
+    """DRL 과 그리퍼 명령을 차례로 실행한다. 각 DRL 이 끝나면 정지 위치를 확인하고 틀리면 다음 단계를 막는다.
+
+    2026-12-17 HMI: 닫은 직후와 상승 뒤 RG2 잡음 신호를 본다. 못 잡았으면 열고 상승 거리의 절반만 수직으로 빠져
+    HMI 팝업 답을 기다린 뒤, 홈에 가지 않고 그 자리에서 수직으로 다시 내려가 잡는다 (상승 뒤 떨어뜨렸으면 그 높이에서).
+    [공정 중단] → GripAbort.
+    """
+    if not any(step.kind == "grip" and step.value == "close" for step in steps):
+        return _run_steps_once(robot, steps, target, recorder, None)
+    from robot_common import grip_guard
+    guard = grip_guard.make("step3")
+    try:
+        _run_steps_once(robot, steps, target, recorder, guard)
+    finally:
+        guard.close()
+
+
+def _drl_stop(robot, code, recorder):
+    robot.check_controller()
+    robot.start(code)
+    return robot.wait_stopped(recorder)
+
+
+def _regrip(robot, guard, recorder, rise_mm, text):
+    """그리퍼를 열고 (rise_mm 만큼 수직 상승) 작업자 확인을 기다린 뒤 파지점으로 수직 하강해 다시 닫는다."""
+    from . import drl
+    from .config import DEFAULT_SCALE, SPEEDS
+    vertical = SPEEDS[DEFAULT_SCALE][3]
+    robot.check_controller()
+    robot.gripper(OPEN_CMD)
+    time.sleep(GRIP_WAIT)
+    if rise_mm:
+        x, y, z, a, b, c = P_GRIP
+        _drl_stop(robot, f'tp_log("Open gripper: rise {rise_mm:g} mm")\n'
+                         f"movel(posx({x}, {y}, {z + rise_mm}, {a}, {b}, {c}), v={vertical}, a=[20, 6], ref=DR_BASE)\n",
+                  recorder)
+    guard.wait_operator("송곳", text)
+    _, pose = _drl_stop(robot, drl.descend(vertical), recorder)
+    if not at_pose(pose, P_GRIP):
+        raise SystemExit("다시 잡기: 파지점 도착 미확인. 그리퍼를 닫지 않고 중단합니다.")
+    close_gripper(robot)
+
+
+def _run_steps_once(robot, steps, target, recorder, guard):
+    lift = steps[-1] if steps[-1].kind == "drl" and steps[-1].check is None else None
+    rise = round((target[2] - P_GRIP[2]) / 2, 1) if lift is not None else 0   # 상승 거리의 절반
     for index, step in enumerate(steps):
         if step.kind == "grip":
             (open_gripper if step.value == "open" else close_gripper)(robot)
+            if guard and step.value == "close":
+                while guard.held() is False:
+                    _regrip(robot, guard, recorder, rise,
+                            "송곳을 잡지 못했어요. 송곳을 거치대에 바르게 놓고 확인을 누르세요.")
             continue
         if step.check == "home":
             joints, pose = read_pose(robot.call)
@@ -319,6 +367,14 @@ def run_steps(robot, steps, target, recorder):
         if step.check == "grip" and index == len(steps) - 2 and steps[-1].kind == "grip":
             # 상승 0 mm: 닫기가 마지막이면 파지점이 최종 목표다.
             check_result(joints, pose, target)
+    if guard and lift is not None:
+        while guard.held() is False:     # 상승 높이에서 열고 기다린 뒤 수직으로 내려가 다시 잡고 다시 상승
+            _regrip(robot, guard, recorder, 0, "송곳을 들어 올리다 떨어뜨렸어요. 송곳을 거치대에 다시 놓고 확인을 누르세요.")
+            while guard.held() is False:
+                _regrip(robot, guard, recorder, rise, "송곳을 잡지 못했어요. 송곳을 거치대에 바르게 놓고 확인을 누르세요.")
+            robot.check_controller()
+            robot.start(lift.value)
+            robot.wait_for_finish(target, recorder)
 
 
 def select_finish_tcp(robot):

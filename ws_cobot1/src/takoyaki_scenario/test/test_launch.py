@@ -37,7 +37,7 @@ def test_full_scenario_order():
                      count="1", step2_speed="50", cells="")
     assert order == [
         "ros2 run step6_turn_gas_on_off gas_knob on 60",
-        "ros2 run step1_brush_oil brush_oil --execute --yes",
+        "ros2 run step1_brush_oil brush_oil --execute --yes --count 1",  # 2026-12-17 HMI: 주문 개수만큼
         "ros2 run step2_place_on_griddle takoyaki_pick_and_place 50 --count 1",
         "ros2 run step3_flip_with_awl step3_run --no-step --cells T1-0",
         "ros2 run step4_pack_to_box pack_to_box --no-step --cells T1-0",
