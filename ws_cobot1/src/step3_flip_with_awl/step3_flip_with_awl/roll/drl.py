@@ -17,13 +17,14 @@ def build(p, approach_j=None):
     else:
         approach = f"posj({_num(approach_j)})"
     line = f"v={c.LINE_V}, a={c.LINE_A}, ref=DR_BASE"
+    free = f"v={c.FREE_LINE_V}, a={c.FREE_LINE_A}, ref=DR_BASE"  # 공을 꽂지 않은 구간
     joint = f"v={c.JOINT_V}, a={c.JOINT_A}"
     tag = f"ROLL {p.name}"
     return f"""tp_log("{tag}: transit")
 movej(posj({_num(c.MID_J)}), {joint})
 movej({approach}, {joint})
 tp_log("{tag}: descend and insert")
-movel(posx({_num(p.target)}), {line})
+movel(posx({_num(p.target)}), {free})
 movel(posx({_num(p.insert)}), {line})
 movel(posx({_num(p.hold)}), {line})
 movel(posx({_num(p.lift)}), {line})
@@ -62,7 +63,7 @@ else:
 movel(posx(0, 0, {-c.RETRACT_MM:.3f}, 0, 0, 0), v={c.LINE_V}, a={c.LINE_A}, ref=DR_TOOL, mod=DR_MV_MOD_REL)
 here, sol = get_current_posx(ref=DR_BASE)
 if here[2] < {c.SAFE_Z:.3f}:
-    movel(posx(here[0], here[1], {c.SAFE_Z:.3f}, here[3], here[4], here[5]), {line})
+    movel(posx(here[0], here[1], {c.SAFE_Z:.3f}, here[3], here[4], here[5]), {free})
 movej(posj({_num(c.MID_J)}), {joint})
 tp_log("{tag}: done")
 """

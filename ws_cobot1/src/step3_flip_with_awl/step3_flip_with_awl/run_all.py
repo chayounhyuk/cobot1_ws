@@ -36,7 +36,7 @@ def main():
     print(f"\n=== 2/2 뒤집기 {' → '.join(args.cells)} ===")
     if not args.no_step:
         print("칸마다 경로 검사 후 Enter 를 기다립니다. 송곳이 잘 잡혔는지 먼저 확인하세요.")
-    connect(lambda robot: trial(robot, args.cells, step=not args.no_step))
+    connect(lambda robot: trial(robot, args.cells, step=not args.no_step, use_cache=True))
     print("\nstep3 완료.")
 
 

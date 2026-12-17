@@ -13,6 +13,8 @@
 ※ 그리퍼: /onrobot/sendCommand 서비스 → bringup 의 OnRobotRGControllerServer 가
   Modbus TCP 로 Compute Box(192.168.1.1)에 전달 (폭 28mm / 45mm, 힘 2.5N)
 ※ 실물 전용 (Tool/TCP 는 펜던트에 등록된 이름 사용)
+※ 실행: ros2 run step2_place_on_griddle takoyaki_pick_and_place [속도%] [--count N]
+   --count 를 주면 개수를 묻지 않음 (step2→3→4 연속 실행 launch 용). 실패하면 종료 코드 1
 """
 import json
 import os
@@ -59,13 +61,16 @@ GRIP_CMD = "280"                           # 쥐기 28mm (2026-12-14 실물에�
 OPEN_CMD = "450"                           # 열기 45mm (공 30mm 양옆 7.5mm 여유, 다른 줄 공에 안 닿음)
 
 # ---------------------------------------------------------------- 속도  [직선 mm/s, 회전 deg/s]
-VEL_MOVE, ACC_MOVE = [60, 30], [60, 30]    # 이동 높이에서 이동
-VEL_SLOW, ACC_SLOW = [20, 10], [20, 10]    # 잡으러 내려가기 / 들어 올리기
-VEL_PLACE, ACC_PLACE = [10, 10], [10, 10]  # 판에 내려놓기 (순응제어 중)
-VEL_J, ACC_J = 30, 30
+# 2026-12-16 사용자 요청: step3·4 와 비슷한 속도로 (위험한 부분 제외). 전체 속도 30 → 50% (step3·4 와 같은 비율) 로 올리고,
+#   이동 높이 이동·홈 관절 이동은 그만큼 빨라지게 두고 (실제 18 → 30 mm/s, step4 이동과 같음),
+#   공에 다가가 잡기·들어 올리기와 순응제어 내려놓기는 실제 속도가 예전(30%)과 같도록 값을 0.6 배로 낮춤.
+VEL_MOVE, ACC_MOVE = [60, 30], [60, 30]    # 이동 높이에서 이동 (실제 = 값 × 전체 속도%)
+VEL_SLOW, ACC_SLOW = [12, 6], [12, 6]      # 잡으러 내려가기 / 들어 올리기 (예전 [20, 10] @30% 와 실제 같은 속도)
+VEL_PLACE, ACC_PLACE = [6, 6], [6, 6]      # 판에 내려놓기, 순응제어 중 (예전 [10, 10] @30% 와 실제 같은 속도)
+VEL_J, ACC_J = 40, 40                      # 홈 관절 이동 (예전 30, step3 관절 이동과 같은 값)
 # 전체 속도 비율 (%) = 펜던트 속도 슬라이더와 같은 기능. 모든 동작에 곱해짐
 # 실행할 때 숫자를 붙이면 그 값으로: ros2 run step2_place_on_griddle takoyaki_pick_and_place 50
-OP_SPEED = 30
+OP_SPEED = 50
 
 # ---------------------------------------------------------------- 높이
 PICK_APPROACH_DZ = 80.0   # pick: 교시 자세 80mm 위에서부터 수직으로 천천히 내려감 (다른 공에 안 닿게)
@@ -108,12 +113,22 @@ def main(args=None):
     import sys
     from rclpy.utilities import remove_ros_args
     argv = remove_ros_args(sys.argv)[1:]
+    # 개수를 인자로 주면 묻지 않는다 (launch 처럼 키보드 입력이 없는 연속 실행용): ... --count 4
+    count = None
+    if "--count" in argv:
+        at = argv.index("--count")
+        value = argv[at + 1] if at + 1 < len(argv) else ""
+        if not value.isdigit():
+            print(f"--count 뒤에 개수(숫자)가 필요합니다: {value!r}")
+            sys.exit(2)
+        count = int(value)
+        del argv[at:at + 2]
     op_speed = OP_SPEED
     if argv and argv[0].isdigit():
         op_speed = int(argv[0])
     if not 1 <= op_speed <= 100:
         print(f"속도는 1~100 (%) 이어야 합니다: {op_speed}")
-        return
+        sys.exit(2)
     rclpy.init(args=args)
     node = rclpy.create_node("takoyaki_pick_and_place", namespace=ROBOT_ID)
     DR_init.__dsr__node = node
@@ -122,10 +137,7 @@ def main(args=None):
         import DSR_ROBOT2
         from DSR_ROBOT2 import (
             movej, movel, get_current_posx,
-            set_tcp, get_tcp, set_tool, get_tool,
-            set_robot_mode, ROBOT_MODE_MANUAL, ROBOT_MODE_AUTONOMOUS,
             task_compliance_ctrl, release_compliance_ctrl,
-            change_operation_speed,
         )
         from DR_common2 import posj, posx
     except ImportError as e:
@@ -153,20 +165,75 @@ def main(args=None):
         log.error(str(e))
         node.destroy_node()
         rclpy.shutdown()
-        return
+        sys.exit(1)
     PICK, PLACE = poses["pick"], poses["place"]
+    if count is not None and not 1 <= count <= len(PICK):
+        log.error(f"--count 는 1~{len(PICK)}: {count}")
+        node.destroy_node()
+        rclpy.shutdown()
+        sys.exit(2)
     travel_z = max(p[2] for p in PICK + PLACE) + TRAVEL_DZ
 
     grip_node = rclpy.create_node("takoyaki_gripper")
     grip_cli = grip_node.create_client(SetCommand, "/onrobot/sendCommand")
 
+    # Discovery Server 에서는 서비스가 보인 직후 첫 응답이 사라질 수 있고 DSR_ROBOT2 는 시간 제한 없이 기다린다.
+    # 쓰는 서비스가 모두 보일 때까지 기다린 뒤 1초 쉬고 시작한다 (예전 0.5초).
     for cli in (DSR_ROBOT2._ros2_movej, DSR_ROBOT2._ros2_movel,
                 DSR_ROBOT2._ros2_set_current_tcp, DSR_ROBOT2._ros2_set_current_tool,
-                DSR_ROBOT2._ros2_set_robot_mode,
-                DSR_ROBOT2._ros2_change_operation_speed):
+                DSR_ROBOT2._ros2_get_current_tcp, DSR_ROBOT2._ros2_get_current_tool,
+                DSR_ROBOT2._ros2_set_robot_mode, DSR_ROBOT2._ros2_get_current_posx,
+                DSR_ROBOT2._ros2_task_compliance_ctrl, DSR_ROBOT2._ros2_release_compliance_ctrl,
+                DSR_ROBOT2._ros2_change_operation_speed, DSR_ROBOT2._ros2_get_robot_mode):
         while not cli.wait_for_service(timeout_sec=1.0):
             log.info(f"waiting for service {cli.srv_name} ...")
-    time.sleep(0.5)
+    time.sleep(1.0)
+
+    # ---------------------------------------------------- 제어기 설정 요청 (시간 제한 + 재시도)
+    # DSR_ROBOT2 의 set_robot_mode / set_tool / set_tcp / change_operation_speed 는 응답을 시간 제한 없이 기다린다.
+    # Discovery Server 에서 응답이 사라지면 그대로 멈춘다 (2026-12-16 launch 에서 수동 모드로 바뀐 채 멈춤).
+    # 이 요청들은 같은 값을 다시 보내도 결과가 같으므로 5초 안에 응답이 없으면 최대 3번까지 다시 보낸다.
+    # (이동 명령 movel / movej 는 다시 보내면 안 되므로 그대로 DSR_ROBOT2 를 쓴다)
+    from dsr_msgs2.srv import (ChangeOperationSpeed, GetCurrentTcp, GetCurrentTool, GetRobotMode,
+                               SetCurrentTcp, SetCurrentTool, SetRobotMode)
+
+    def ctrl_call(client, request, what):
+        for attempt in range(3):
+            future = client.call_async(request)
+            rclpy.spin_until_future_complete(node, future, timeout_sec=5.0)
+            if future.done() and future.result() is not None:
+                return future.result()
+            client.remove_pending_request(future)
+            log.warn(f"{what}: 5초 안에 응답 없음, 다시 보냄 ({attempt + 1}/3)")
+        raise RuntimeError(f"{what}: 응답 없음 (bringup PC / 네트워크 설정 확인) - 움직이기 전에 중단")
+
+    def set_mode(mode):
+        name = "수동" if mode == 0 else "자동"
+        if not ctrl_call(DSR_ROBOT2._ros2_set_robot_mode, SetRobotMode.Request(robot_mode=mode), f"{name} 모드 전환").success:
+            raise RuntimeError(f"{name} 모드 전환 실패")
+        for _ in range(20):
+            if ctrl_call(DSR_ROBOT2._ros2_get_robot_mode, GetRobotMode.Request(), "운전 모드 조회").robot_mode == mode:
+                return
+            time.sleep(0.1)
+        raise RuntimeError(f"{name} 모드 전환 미확인")
+
+    def setup_tool_tcp():
+        set_mode(0)                                    # Tool/TCP 설정은 수동 모드에서만 받아줌
+        if not ctrl_call(DSR_ROBOT2._ros2_set_current_tool, SetCurrentTool.Request(name=TOOL_NAME), "Tool 설정").success:
+            raise RuntimeError(f"Tool '{TOOL_NAME}' 설정 실패")
+        if not ctrl_call(DSR_ROBOT2._ros2_set_current_tcp, SetCurrentTcp.Request(name=TCP_NAME), "TCP 설정").success:
+            raise RuntimeError(f"TCP '{TCP_NAME}' 설정 실패")
+        set_mode(1)
+        tool_now = ctrl_call(DSR_ROBOT2._ros2_get_current_tool, GetCurrentTool.Request(), "Tool 조회").info
+        tcp_now = ctrl_call(DSR_ROBOT2._ros2_get_current_tcp, GetCurrentTcp.Request(), "TCP 조회").info
+        log.info(f"tool = '{tool_now}', tcp = '{tcp_now}'")
+        if tool_now != TOOL_NAME or tcp_now != TCP_NAME:
+            raise RuntimeError(f"Tool/TCP 설정 실패 (tool='{tool_now}', tcp='{tcp_now}') - 움직이기 전에 중단")
+
+    def set_speed(speed):
+        if not ctrl_call(DSR_ROBOT2._ros2_change_operation_speed, ChangeOperationSpeed.Request(speed=speed),
+                         "전체 속도 설정").success:
+            raise RuntimeError(f"속도 {speed}% 설정 실패 - 움직이기 전에 중단")
 
     # ---------------------------------------------------- 그리퍼
     def gripper_service(cmd):
@@ -234,30 +301,18 @@ def main(args=None):
         cur = get_current_posx()[0]                        # 순응제어로 살짝 밀렸을 수 있어 현재 위치에서 수직 상승
         movel(posx(cur[0], cur[1], travel_z, p[3], p[4], p[5]), vel=VEL_SLOW, acc=ACC_SLOW)
 
-    # ---------------------------------------------------- Tool / TCP
-    def setup_tool_tcp():
-        set_robot_mode(ROBOT_MODE_MANUAL)               # Tool/TCP 설정은 수동 모드에서만 받아줌
-        set_tool(TOOL_NAME)
-        set_tcp(TCP_NAME)
-        set_robot_mode(ROBOT_MODE_AUTONOMOUS)
-        tool_now, tcp_now = get_tool(), get_tcp()
-        log.info(f"tool = '{tool_now}', tcp = '{tcp_now}'")
-        if tool_now != TOOL_NAME or tcp_now != TCP_NAME:
-            raise RuntimeError(f"Tool/TCP 설정 실패 (tool='{tool_now}', tcp='{tcp_now}') - 움직이기 전에 중단")
-
     # ---------------------------------------------------- 실행
     home = posj(0.0, 0.0, 90.0, 0.0, 90.0, 0.0)
     try:
         setup_tool_tcp()
         prepare_gripper()                              # 서비스가 없으면 움직이기 전에 중단
-        if change_operation_speed(op_speed) != 0:
-            raise RuntimeError(f"속도 {op_speed}% 설정 실패 - 움직이기 전에 중단")
+        set_speed(op_speed)
         log.info(f"전체 속도 {op_speed}%")
         movej(home, vel=VEL_J, acc=ACC_J)
         home_x = get_current_posx()[0]                 # home 자세의 TCP 위치/자세
         log.info(f"이동 높이 z = {travel_z:.1f}")
 
-        n = ask_count(node, len(PICK))
+        n = count if count is not None else ask_count(node, len(PICK))
         if n is None:
             log.info("종료")
             return
@@ -281,12 +336,19 @@ def main(args=None):
 
     except KeyboardInterrupt:
         log.info("중단됨")
+        failed = True
     except RuntimeError as e:
         log.error(str(e))
+        failed = True
+    else:
+        failed = False
     finally:
         grip_node.destroy_node()
         node.destroy_node()
         rclpy.shutdown()
+    if failed:
+        # 종료 코드 1: 연속 실행(launch)이 실패를 알고 다음 단계를 시작하지 않게 한다.
+        sys.exit(1)
 
 
 if __name__ == "__main__":

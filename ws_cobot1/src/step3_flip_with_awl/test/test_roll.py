@@ -87,9 +87,7 @@ def test_plan_geometry():
         assert (turn.inv() * rotation(p.turn)).magnitude() < 1e-9
         assert -180 <= p.turn[5] <= 180
         assert p.bottom[2] == pytest.approx(p.hold[2] - c.MAX_DROP)
-        if c.ENTRY_TILT_DEG is None:
-            assert p.target[:2] == p.recorded[:2] and p.target[3:] == p.recorded[3:]
-            assert p.target[2] == pytest.approx(p.recorded[2] + c.ENTRY_Z_OFFSET)
+        assert p.target == p.recorded
         assert p.bottom[:2] == p.turn[:2] and p.bottom[3:] == p.turn[3:]
     with pytest.raises(SystemExit):
         c.plan("T9-9")
@@ -124,13 +122,15 @@ def test_drl_force_descent():
     p = c.plan("T1-2")
     code = build(p, [1, 2, 3, 4, 5, 6])
     lines = code.splitlines()
-    mid = "movej(posj(-10.000, 20.000, 26.000, 0.000, 134.000, -10.000), v=20, a=20)"
+    mid = "movej(posj(-10.000, 20.000, 26.000, 0.000, 134.000, -10.000), v=40, a=40)"
     assert lines[1] == mid and lines[-2] == mid
-    assert "movej(posj(1.000, 2.000, 3.000, 4.000, 5.000, 6.000), v=20, a=20)" in lines
+    assert "movej(posj(1.000, 2.000, 3.000, 4.000, 5.000, 6.000), v=40, a=40)" in lines
     assert "movej(posj(0, 0, 0, 0, 0, 180), v=50, a=10, mod=DR_MV_MOD_REL)" in lines
     # 접촉점 → 삽입 → 2 mm 되돌아 나옴 → 상승 → 회전 순서
-    order = [f"movel(posx({', '.join(f'{v:.3f}' for v in pose)}), v=25, a=10, ref=DR_BASE)"
-             for pose in (p.target, p.insert, p.hold, p.lift)]
+    # 접촉점까지는 공이 없어 2배 속도, 공을 꽂은 뒤는 실물로 맞춘 속도 그대로 (2026-12-16)
+    order = [f"movel(posx({', '.join(f'{v:.3f}' for v in p.target)}), v=50, a=20, ref=DR_BASE)"]
+    order += [f"movel(posx({', '.join(f'{v:.3f}' for v in pose)}), v=25, a=10, ref=DR_BASE)"
+              for pose in (p.insert, p.hold, p.lift)]
     index = [lines.index(line) for line in order]
     assert index == sorted(index) and index[-1] + 1 == lines.index("movej(posj(0, 0, 0, 0, 0, 180), v=50, a=10, mod=DR_MV_MOD_REL)")
     assert f"{p.bottom[2]:.3f}, here[3]" in code and "v=5, a=20, ref=DR_BASE)" in code
@@ -433,23 +433,6 @@ def test_depth_monitor(monkeypatch):
     for _ in range(4):
         monitor.collect(0.1)
     assert monitor.lowest == 130.5
-
-
-@pytest.mark.parametrize("tilt", [0, 5, 8])
-def test_entry_tilt(tilt):
-    """찌르는 각도를 바꿔도 공 중심(조준점)과 송곳의 수평 방향·축 회전은 유지된다."""
-    for name in c.ORDER:
-        recorded = c.CELLS[name].target
-        p = c.plan(name, tilt=tilt)
-        axis = tool_z_axis(p.target)
-        assert math.degrees(math.asin(-axis[2])) == pytest.approx(tilt, abs=1e-6)
-        old_axis = tool_z_axis(recorded)
-        assert math.atan2(axis[1], axis[0]) == pytest.approx(math.atan2(old_axis[1], old_axis[0]), abs=1e-9)
-        center_old = np.add(recorded[:3], c.BALL_R * np.array(old_axis))
-        center_new = np.add(p.target[:3], c.BALL_R * np.array(axis))
-        assert center_new == pytest.approx(np.add(center_old, [0, 0, c.ENTRY_Z_OFFSET]), abs=1e-3)
-        assert p.target[3] == recorded[3] and p.target[5] == recorded[5]
-        assert p.recorded == tuple(recorded)
 
 
 def test_choose_j6():

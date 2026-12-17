@@ -43,8 +43,8 @@ bringup PC 에 `pymodbus==3.9.2` 필요. 그리퍼 동작 앞뒤로 DRL 을 나�
 | `roll/config.py` | 칸별 찍기 직전 자세(`CELLS`: target + 기록 관절각), `MID_J`, 꽂기·후퇴·상승 거리, 안전 힘 |
 | `common/settings.py` | 관절 한계, 검사 간격, 기본 속도 |
 
-칸 좌표는 `ws_cobot1/tools/record_roll_targets.py` 로 기록합니다 (TCP `Skewer`, 송곳 끝이 공 표면에 닿기 직전, Enter 로 저장).
-송곳을 바꾸면 TCP 를 `ws_cobot1/tools/record_tcp_check.py` 로 확인합니다 (끝을 한 점에 대고 여러 각도로 기울여 기록 → Z 계산).
+칸 좌표는 `ros2 run step3_flip_with_awl record_roll_targets` 로 (결과 `config/roll_targets.json`) 기록합니다 (TCP `Skewer`, 송곳 끝이 공 표면에 닿기 직전, Enter 로 저장).
+송곳을 바꾸면 TCP 를 `ros2 run step3_flip_with_awl record_tcp_check --tcp-z <펜던트 값>` 로 확인합니다 (끝을 한 점에 대고 여러 각도로 기울여 기록 → Z 계산).
 
 ## 코드 구조
 

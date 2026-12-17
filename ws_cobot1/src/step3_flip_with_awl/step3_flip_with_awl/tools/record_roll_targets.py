@@ -1,14 +1,13 @@
 #!/usr/bin/env python3
-"""step3 뒤집기 칸별 TARGET 좌표 기록기 (로봇을 움직이지 않음, 읽기만 함).
+"""step3 뒤집기 칸별 찍기 직전 좌표 기록기 (로봇을 움직이지 않음, 읽기만 함).
 
 펜던트로 송곳 끝을 공 표면에 닿게(들어가기 직전) 맞춘 뒤 Enter 를 누르면
-Base 기준 Skewer TCP 좌표(posx)와 관절각(posj)을 JSON 에 저장한다.
-활성 TCP 가 Skewer 가 아니면 저장하지 않는다.
+Base 기준 Skewer TCP 좌표(posx)와 관절각(posj)을 config/roll_targets.json 에 저장한다.
+활성 TCP 가 Skewer 가 아니면 저장하지 않는다. 기록한 값은 roll/config.py 의 CELLS 에 옮겨 쓴다.
 
-실행 (bringup 이 떠 있는 것과 같은 네트워크 설정의 터미널에서):
-    source ~/cobot1_ws/ws_dsr/install/setup.bash
-    python3 ~/cobot1_ws/ws_cobot1/tools/record_roll_targets.py
-    python3 ~/cobot1_ws/ws_cobot1/tools/record_roll_targets.py --only T2-1   # 특정 칸만 다시
+실행 (bringup 과 같은 네트워크 설정의 터미널에서):
+    ros2 run step3_flip_with_awl record_roll_targets
+    ros2 run step3_flip_with_awl record_roll_targets --only T1-2   # 특정 칸만 다시
 
 입력: Enter = 저장 / s = 이 칸 건너뛰기 / q = 종료 (저장한 것은 매번 파일에 바로 기록됨)
 """
@@ -21,20 +20,12 @@ import time
 
 NAMESPACE = "/dsr01/dsr_controller2"
 TCP_NAME = "Skewer"
-CELLS = ["T1-1", "T1-2", "T1-3", "T2-0", "T2-1", "T2-2", "T2-3"]
-PLATE = "PLATE"  # 판 바닥 높이 (송곳 끝을 빈 칸 바닥에 대고 기록, 선택)
-DEFAULT_OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "roll_targets.json")
+CELLS = ["T1-0", "T1-1", "T1-2", "T1-3"]
+# 패키지 소스 폴더의 config/ (symlink 설치여도 realpath 로 소스를 찾는다)
+DEFAULT_OUT = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.realpath(__file__)))),
+                           "config", "roll_targets.json")
 
-# 팀원이 실물에서 성공한 T1-0 (roll/config.py 의 TARGET). 기록 파일에 참고용으로 같이 넣는다.
-T1_0 = {
-    "posx": [378.27, -101.10, 142.21, 68.09, 104.65, 6.18],
-    "posj": None,
-    "note": "팀원 교시값 (roll/config.py TARGET)",
-}
 
-PROMPTS = {
-    PLATE: "송곳 끝을 빈 칸 바닥(판 표면)에 살짝 대세요. 판 높이 기록용, 없어도 됨",
-}
 
 
 class Reader:
@@ -95,8 +86,8 @@ def load(path):
             return json.load(f)
     return {
         "frame": "Base, TCP Skewer, mm / deg (ZYZ)",
-        "meaning": "송곳 끝이 공 표면에 닿아 들어가기 직전 자세 (PLATE 는 판 표면)",
-        "targets": {"T1-0": T1_0},
+        "meaning": "송곳 끝이 공 표면에 닿아 들어가기 직전 자세",
+        "targets": {},
     }
 
 
@@ -110,7 +101,7 @@ def save(path, data):
 def record(reader, name, data, path):
     """칸 하나를 기록한다. 저장했으면 True."""
     old = data["targets"].get(name)
-    print(f"\n[{name}] {PROMPTS.get(name, '송곳 끝을 공 표면에 닿게(들어가기 직전) 맞추세요.')}")
+    print(f"\n[{name}] 송곳 끝을 공 표면에 닿게(들어가기 직전) 맞추세요.")
     if old:
         print(f"  기존 값 {old['posx']} (Enter 하면 덮어씀)")
     while True:
@@ -145,14 +136,13 @@ def record(reader, name, data, path):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="step3 뒤집기 칸별 TARGET 좌표 기록 (로봇 이동 없음)")
+    parser = argparse.ArgumentParser(description="step3 뒤집기 칸별 찍기 직전 좌표 기록 (로봇 이동 없음)")
     parser.add_argument("--out", default=DEFAULT_OUT, help="저장 파일 (기본: 이 스크립트 옆 roll_targets.json)")
-    parser.add_argument("--only", nargs="+", metavar="CELL", choices=CELLS + ["T1-0", PLATE],
-                        help="이 칸만 기록 (예: --only T2-1 PLATE)")
-    parser.add_argument("--no-plate", action="store_true", help="마지막 판 높이 기록 생략")
+    parser.add_argument("--only", nargs="+", metavar="CELL", choices=CELLS,
+                        help="이 칸만 기록 (예: --only T1-2)")
     args = parser.parse_args()
 
-    names = args.only or (CELLS + ([] if args.no_plate else [PLATE]))
+    names = args.only or CELLS
     data = load(args.out)
     print(f"저장 파일: {args.out}")
     print(f"기록 순서: {', '.join(names)}")

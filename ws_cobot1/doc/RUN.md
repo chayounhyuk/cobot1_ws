@@ -36,45 +36,32 @@ cd ~/cobot1_ws/ws_cobot1 && source ~/cobot1_ws/ws_dsr/install/setup.bash && colc
 | 항목 | 값 |
 |---|---|
 | 로봇 컨트롤러 | `192.168.1.100` (PC 유선 `192.168.1.x`) |
-| 그리퍼 Compute Box | `192.168.1.1` (웹 `http://192.168.1.1`, WebLogic 프로그램은 **RUN 상태**여야 DO 로 동작) |
-| 로봇 DO | DO1 ON + DO2 OFF = 쥐기 (WebLogic #0), DO1 OFF + DO2 ON = 놓기 (WebLogic #1) |
-| 펜던트 Tool / TCP | `Tool Weight` (1.4 kg) + `GripperDA_v1` (z 208.4 mm = 닫았을 때 손가락 중간, 손가락 끝 220 mm) |
+| 그리퍼 Compute Box | `192.168.1.1`. 모든 단계가 Modbus 방식 (`/onrobot/sendCommand`, DO·WebLogic 안 씀) |
+| 그리퍼 드라이버 | bringup 의 `OnRobotRGControllerServer`. bringup PC 에 `pip install --user --break-system-packages "pymodbus==3.9.2"` (3.10 이상 안 맞음) |
+| 그리퍼 상태 서비스 | 붓(step1)·소스(step5) 는 `/dsr01/rg2/status` (std_srvs/Trigger, bringup PC 패치) 필요 |
+| 펜던트 Tool / TCP | `Tool Weight` + `GripperDA_v1` (z 208.4) / `Skewer_Weight` + `Skewer` (z 337.5, 송곳 끝) / `Brush_Weight` + `Brush` |
+| 펜던트 관절 범위 | J3 ±135° |
 
-**step2 는 DO/WebLogic 을 쓰지 않음 (Modbus 방식)**: 코드가 `/onrobot/sendCommand` 서비스로 폭을 보내고,
-bringup 의 `OnRobotRGControllerServer` 가 Modbus TCP(`192.168.1.1:502`)로 Compute Box 에 전달합니다.
-- bringup 을 띄우는 PC 에 pymodbus 필요: `pip install --user --break-system-packages "pymodbus==3.9.2"` (3.10 이상은 드라이버와 안 맞음)
-- 쥐기 28 mm (`"280"`), 놓기 45 mm (`"450"`), 힘 2.5 N (시작할 때 `d` 16번 → 0 N, `i` 1번 → 2.5 N. 서비스로는 2.5 N 단위만 가능)
-- step2 실행 중에는 DO1/DO2 로 그리퍼를 움직이는 다른 프로그램을 같이 돌리지 마세요.
-
+- Tool/TCP 는 수동 모드에서만 바뀌므로 각 단계 코드가 수동 → 설정 → 자동으로 바꾼다
+- 전체 속도(펜던트 속도 슬라이더와 같은 값)는 제어기에 남으므로 각 단계가 시작할 때 다시 정한다
 - 직접교시가 필요하면 수동 모드로 (실행하면 코드가 자동 모드로 다시 바꿈):
   `ros2 service call /dsr01/dsr_controller2/system/set_robot_mode dsr_msgs2/srv/SetRobotMode "{robot_mode: 0}"`
 
-## 5. step2 - 타꼬야끼 pick & place (`step2_place_on_griddle`)
+## 5. 실행
 
 ```bash
 source ~/cobot1_ws/ws_dsr/install/setup.bash && source ~/cobot1_ws/ws_cobot1/install/setup.bash
-ros2 run step2_place_on_griddle takoyaki_pick_and_place 30    # 숫자 = 전체 속도 %
+ros2 launch takoyaki_scenario takoyaki.launch.py count:=1     # 전체 시나리오 (가스 켜기 → … → 가스 끄기)
 ```
 
-로그: `교시 좌표 사용` → `tool / tcp` → `그리퍼 준비` → `전체 속도` → home → 수직 상승 → 개수 입력(1~8, q=종료)
+단계별 단독 실행과 설정은 각 패키지 README 를 본다.
 
-동작 (pick i → place i)
-- 모든 수평 이동은 이동 높이(좌표 중 최고 z + 60 mm)에서만, home 에서도 수직으로 올라갔다 내려옴
-- 시작할 때 그리퍼를 45 mm 로 열고 힘을 2.5 N 으로 맞춤 (`/onrobot/sendCommand` 가 없으면 움직이기 전에 중단)
-- Pick: 45 mm 로 벌린 채 공 80 mm 위에서 수직으로 천천히 내려가 28 mm / 2.5 N 으로 쥐고 수직으로 올라옴
-- Place: 판 40 mm 위부터 순응제어로 천천히 내려가 놓기
-- 이동 명령이 거부되면(도달 불가 등) 그 자리에서 중단
-
-배치 (`config/takoyaki_taught_poses.json`, TCP `GripperDA_v1`)
-- pick 0~3: 첫 줄 (x ≈ 566), pick 4~7: 두 번째 줄 (x ≈ 630, 첫 줄보다 오른쪽)
-- 베이스에서 수평 거리 약 650 mm 를 넘으면 이동 높이에서 팔이 닿지 않음 (2026-12-14 확인)
-- place 0~3 = 판 T1, place 4~7 = 판 T2
-
-| 설정 (`takoyaki_pick_and_place.py` 위쪽) | 의미 |
-|---|---|
-| `OP_SPEED` | 전체 속도 % (실행 인자로 덮어씀) |
-| `PICK_APPROACH_DZ` / `PLACE_APPROACH_DZ` | 잡기 80 mm / 놓기 40 mm 위에서부터 수직으로 천천히 |
-| `TRAVEL_DZ` | 이동 높이 = 좌표 중 최고 z + 이 값 (60 mm) |
-| `USE_COMPLIANCE`, `COMPLIANCE_STX` | 놓을 때 순응제어 |
-| `AUTO_FINGER_YAW` | 옆 칸 공을 피해 손목 자동 회전 (기본 False) |
-| 좌표 파일 | `config/takoyaki_taught_poses.json` (다른 파일: `export TAKOYAKI_POSES=경로`) |
+| 단계 | 패키지 | 단독 실행 |
+|---|---|---|
+| 가스 켜기·끄기 | `step6_turn_gas_on_off` | `ros2 run step6_turn_gas_on_off gas_knob on\|off` |
+| 붓 기름칠 | `step1_brush_oil` | `ros2 run step1_brush_oil brush_oil --execute` |
+| 타코야끼 놓기 | `step2_place_on_griddle` | `ros2 run step2_place_on_griddle takoyaki_pick_and_place` |
+| 송곳 집기 → 뒤집기 | `step3_flip_with_awl` | `ros2 run step3_flip_with_awl step3_run` |
+| 포장 → 송곳 반납 | `step4_pack_to_box` | `ros2 run step4_pack_to_box pack_to_box` |
+| 소스·가쓰오부시 | `step5_apply_sauce` | `ros2 run step5_apply_sauce sauce --run` |
+| 전체 순서 | `takoyaki_scenario` | `ros2 launch takoyaki_scenario takoyaki.launch.py` |

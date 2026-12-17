@@ -16,7 +16,6 @@ P_GRIP = [272.47, 223.52, 62.02, 41.32, -178.57, 41.61]
 # 실기 비교 시험의 기본값. 첫 이탈 속도에는 배율을 곱하지 않는다.
 DEFAULT_SCALE = 5
 DEFAULT_CLEARANCE = 15
-VIRTUAL_LIFT_MM = 100.0  # 가상 시험 기본 상승 거리(mm)
 EXTRA_ABOVE_HOME_MM = 150.0  # 실물 시험에서 확인한 GripperDA_v1 기준 홈 위 높이(mm)
 DEFAULT_LIFT_MM = round(P_HOME[2] + EXTRA_ABOVE_HOME_MM - P_GRIP[2], 2)
 # 배율별 속도 순서: 홈(도/s), XY(mm/s), 자세 정렬, 집기 상하.

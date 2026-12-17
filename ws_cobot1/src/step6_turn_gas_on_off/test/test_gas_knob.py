@@ -44,3 +44,35 @@ def test_parse():
     assert g.parse(["off", "50"]) == ("off", 50)
     for bad in ([], ["start"], ["on", "0"], ["on", "fast"], ["on", "101"]):
         assert g.parse(bad) == (None, None)
+
+
+HOME_X = [366.11, 5.08, 216.45, 89.96, -179.91, 90.04]   # 홈 관절각의 GripperDA_v1 자세 (step3 P_HOME)
+
+
+def tool_z_turn(a, b):
+    """a → b 직선 이동에서 제어기가 고르는 최단 회전의 툴 Z 성분(도)과 전체 크기(도)."""
+    rv = (rot(a).inv() * rot(b)).as_rotvec(degrees=True)
+    return rv[2], float(np.linalg.norm(rv))
+
+
+@pytest.mark.parametrize("action", ["on", "off"])
+def test_route_unwinds_wrist(action):
+    """홈 → 손잡이 → 홈 동안 손목 회전 합이 0 (360도 감겼다 풀리지 않음), 직선 구간마다 회전은 100도 이하로 방향이 분명."""
+    travel_z = g.KNOB_OFF[2] + g.TRAVEL_DZ
+    go, back = g.route(action, HOME_X, travel_z)
+    start, end, deg = g.plan(action)
+    knob_above = [*start[:2], travel_z, *start[3:]]
+    lifted = [*end[:2], travel_z, *end[3:]]
+    path = [HOME_X] + go + [knob_above]        # 손잡이 위에서 수직 하강·상승은 회전 없음
+    total = 0.0
+    for a, b in zip(path, path[1:]):
+        z, size = tool_z_turn(a, b)
+        assert size <= 100
+        total += z
+    total += deg                                 # 손잡이 돌리기
+    path = [lifted] + back + [HOME_X]
+    for a, b in zip(path, path[1:]):
+        z, size = tool_z_turn(a, b)
+        assert size <= 100
+        total += z
+    assert total == pytest.approx(0, abs=0.5)

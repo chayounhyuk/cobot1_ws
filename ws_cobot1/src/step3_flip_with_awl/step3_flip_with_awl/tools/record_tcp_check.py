@@ -7,8 +7,7 @@
 펜던트의 Skewer TCP 가 (0, 0, Z, 0, 0, 0) 이라고 보고, 송곳 끝의 실제 위치로 맞는 Z 를 계산한다.
 
 실행 (bringup 과 같은 네트워크 설정 터미널에서):
-    source ~/cobot1_ws/ws_dsr/install/setup.bash
-    python3 ~/cobot1_ws/ws_cobot1/tools/record_tcp_check.py --tcp-z 320
+    ros2 run step3_flip_with_awl record_tcp_check --tcp-z 337.5
 
 입력: Enter = 기록 / c = 지금까지로 계산 / u = 마지막 기록 지우기 / q = 계산하고 종료
 """
@@ -21,11 +20,11 @@ import time
 
 import numpy as np
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from record_roll_targets import Reader  # noqa: E402  (같은 폴더의 좌표 기록기, 읽기 전용)
+from .record_roll_targets import Reader  # 같은 폴더의 좌표 기록기 (읽기 전용)
 
 TCP_NAME = "Skewer"
-DEFAULT_OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "tcp_check.json")
+DEFAULT_OUT = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.realpath(__file__)))),
+                           "config", "tcp_check.json")
 
 
 def rot_zyz(a, b, c):

@@ -2,11 +2,17 @@
 
 협동로봇으로 타꼬야끼(아이클레이 모형)를 만드는 과정을 단계별 ROS 2 패키지로 개발하는 저장소입니다.
 
-| 단계 | 패키지 | 내용 | 상태 |
+| 순서 | 패키지 | 내용 | 작성 |
 |---|---|---|---|
-| 2 | `step2_place_on_griddle` | 바닥 4x2 타꼬야끼 중 N 개를 그리퍼로 집어 열판(2x2 판 2개, 8칸)에 놓기 | 실물 8개 완료 |
-| 3 | `step3_flip_with_awl` | 송곳을 집어 판 T1 의 타꼬야끼 4개 뒤집기 | 실물 4개 완료 |
-| 6 | `step6_turn_gas_on_off` | 가스레인지 손잡이를 쥐고 90° 돌려 켜기 / 끄기 | 실물 완료 |
+| 1 | `step6_turn_gas_on_off` | 가스 켜기 (손잡이를 쥐고 90° 돌리기) | 우리 |
+| 2 | `step1_brush_oil` | 붓으로 판에 기름칠 | 팀원 |
+| 3 | `step2_place_on_griddle` | 타코야끼를 그리퍼로 집어 판에 놓기 | 우리 |
+| 4 | `step3_flip_with_awl` | 송곳을 집어 판 T1 의 타코야끼 뒤집기 | 우리 |
+| 5 | `step4_pack_to_box` | 송곳으로 찍어 포장대로 옮기고 송곳 반납 | 우리 |
+| 6 | `step5_apply_sauce` | 소스·가쓰오부시 뿌리기 | 팀원 |
+| 7 | `step6_turn_gas_on_off` | 가스 끄기 | 우리 |
+| - | `robot_common` | 팀 공용 기능 (연결·그리퍼·환경 검사·좌표 계산) | 팀원 |
+| - | `takoyaki_scenario` | 위 1~7 을 순서대로 실행하는 launch | 우리 |
 
 그리퍼(RG2)는 모든 단계가 Modbus 방식입니다 (`/onrobot/sendCommand` 서비스, bringup PC 에 `pymodbus==3.9.2`).
 
@@ -16,14 +22,16 @@
 cobot1_ws/
 ├── docker/  docs/  frontend/  backend/app/      (예정)
 ├── ws_cobot1/                                   ROS 2 프로젝트 워크스페이스
-│   ├── doc/RUN.md                               설치 · 빌드 · 실행 · 설정 정리
-│   ├── tools/                                   step3 좌표 · TCP 기록기 (로봇 이동 없음)
-│   └── src/
-│       ├── step2_place_on_griddle/
-│       │   ├── step2_place_on_griddle/takoyaki_pick_and_place.py   메인 (실행: takoyaki_pick_and_place)
-│       │   └── config/takoyaki_taught_poses.json                   직접교시 좌표 (pick 8 + place 8)
-│       ├── step3_flip_with_awl/                 실행: step3_run, roll_flip (README.md 참고)
-│       └── step6_turn_gas_on_off/               실행: gas_knob on|off
+│   ├── doc/RUN.md                               설치 · 빌드 · 네트워크 · 실행 정리
+│   └── src/                                     패키지마다 README.md (실행 방법·동작·설정)
+│       ├── robot_common/                        팀 공용 기능
+│       ├── step1_brush_oil/                     brush_oil/ (붓 공정), manual_tests/ (실행 파일)
+│       ├── step2_place_on_griddle/              takoyaki_pick_and_place.py + config/ (교시 좌표)
+│       ├── step3_flip_with_awl/                 pick/ (송곳 집기), roll/ (뒤집기), common/, tools/ (좌표·TCP 기록기), config/
+│       ├── step4_pack_to_box/                   run.py (포장·반납), record_poses.py (좌표 기록기), config/
+│       ├── step5_apply_sauce/                   sauce/ (소스), katsuobushi/ (가쓰오부시), virtual/ (가상 시험)
+│       ├── step6_turn_gas_on_off/               gas_knob.py (켜기·끄기)
+│       └── takoyaki_scenario/                   launch/takoyaki.launch.py (전체 순서)
 └── ws_dsr/                                      로봇 실행 환경 (두산 드라이버 + RG2, 실행에 필요한 것만)
     └── src/  doosan-robot2/  onrobot-ros2/  rg2/m0609_rg2_bringup/
 ```
@@ -50,9 +58,9 @@ colcon build --symlink-install
 source ~/cobot1_ws/ws_dsr/install/setup.bash
 ros2 launch m0609_rg2_bringup bringup.launch.py mode:=real host:=192.168.1.100 port:=12345 model:=m0609
 
-# 터미널 2 - 실행 (숫자 = 전체 속도 %)
+# 터미널 2 - 전체 시나리오 (가스 켜기 → 붓 → 놓기 → 뒤집기 → 포장 → 소스 → 가스 끄기)
 source ~/cobot1_ws/ws_dsr/install/setup.bash && source ~/cobot1_ws/ws_cobot1/install/setup.bash
-ros2 run step2_place_on_griddle takoyaki_pick_and_place 30
+ros2 launch takoyaki_scenario takoyaki.launch.py count:=1
 ```
 
-설치, 네트워크 설정, 그리퍼(Compute Box) 설정, 동작과 설정값은 [ws_cobot1/doc/RUN.md](ws_cobot1/doc/RUN.md) 참고.
+설치, 네트워크 설정, 그리퍼 설정은 [ws_cobot1/doc/RUN.md](ws_cobot1/doc/RUN.md), 단계별 실행과 설정은 각 패키지 README 참고.

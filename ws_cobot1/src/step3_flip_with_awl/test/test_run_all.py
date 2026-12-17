@@ -31,11 +31,31 @@ def test_run_all(monkeypatch, argv, step, cells, pick_ok):
     monkeypatch.setattr(pick_runner, "submit", submit)
     robot = Mock()
     monkeypatch.setattr(roll_runner, "connect", lambda action: (order.append("connect"), action(robot)))
-    monkeypatch.setattr(roll_trial, "trial", lambda rb, cs, step: order.append(("trial", list(cs), step)))
+    monkeypatch.setattr(roll_trial, "trial", lambda rb, cs, step, use_cache: order.append(("trial", list(cs), step, use_cache)))
     if pick_ok:
         run_all.main()
-        assert order == ["env", "pick", "connect", ("trial", cells, step)]
+        assert order == ["env", "pick", "connect", ("trial", cells, step, True)]
     else:
         with pytest.raises(SystemExit):
             run_all.main()
         assert order == ["env", "pick"]
+
+
+def test_cached_preflight(monkeypatch, tmp_path):
+    """한 번 검사한 칸은 저장값을 쓰고, 처음 보는 시작 자세면 경유 자세까지 이동만 다시 검사한다."""
+    from step3_flip_with_awl.roll import config as c
+    monkeypatch.setattr(roll_trial, "CACHE_FILE", str(tmp_path / "cache.json"))
+    full = Mock(return_value=roll_runner.Checked(c.plan("T1-0"), 2, [1, 2, 3, 4, 5, 6], [0, 0, 300, 0, 180, 0]))
+    transit = Mock()
+    monkeypatch.setattr(roll_runner, "preflight", full)
+    monkeypatch.setattr(roll_runner, "check_transit", transit)
+    start = list(c.MID_J)
+    roll_trial.cached_preflight(None, start, "T1-0")
+    assert full.call_count == 1
+    again = roll_trial.cached_preflight(None, start, "T1-0")
+    assert full.call_count == 1 and transit.call_count == 0
+    assert again.approach_j == [1, 2, 3, 4, 5, 6] and again.plan == c.plan("T1-0")
+    other = list(c.MID_J)
+    other[0] += 5
+    roll_trial.cached_preflight(None, other, "T1-0")
+    assert full.call_count == 1 and transit.call_count == 1

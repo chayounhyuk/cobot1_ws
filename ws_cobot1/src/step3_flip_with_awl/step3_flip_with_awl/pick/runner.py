@@ -56,6 +56,45 @@ class PickRobot:
         self.tool = tool
         self.clients = {}
 
+    # 이 단계들이 쓰는 제어기 서비스 (요청 종류 이름, 경로)
+    COMMON = (
+        ("GetRobotSystem", "system/get_robot_system"), ("GetDrlState", "drl/get_drl_state"),
+        ("GetRobotState", "system/get_robot_state"), ("GetRobotMode", "system/get_robot_mode"),
+        ("SetRobotMode", "system/set_robot_mode"), ("GetCurrentTcp", "tcp/get_current_tcp"),
+        ("SetCurrentTcp", "tcp/set_current_tcp"), ("GetCurrentTool", "tool/get_current_tool"),
+        ("SetCurrentTool", "tool/set_current_tool"), ("GetCurrentPosj", "aux_control/get_current_posj"),
+        ("GetCurrentPosx", "aux_control/get_current_posx"), ("GetToolForce", "aux_control/get_tool_force"),
+        ("DrlStart", "drl/drl_start"), ("Ikin", "motion/ikin"), ("Fkin", "motion/fkin"),
+        ("GetLastAlarm", "system/get_last_alarm"), ("ChangeOperationSpeed", "motion/change_operation_speed"),
+    )
+
+    def set_operation_speed(self, speed=None):
+        """로봇 전체 속도 비율(%)을 정한다. 제어기에 남아 있는 앞 프로그램의 값을 따라가지 않게 시작할 때 한 번 부른다."""
+        from ..common.settings import OPERATION_SPEED
+        speed = OPERATION_SPEED if speed is None else speed
+        self.call(self.srv.ChangeOperationSpeed, "motion/change_operation_speed", speed=speed)
+        print(f"로봇 전체 속도 {speed}%")
+
+    def warm_up(self):
+        """자주 쓰는 서비스 연결을 한꺼번에 만들고 한 번만 1초 기다린다.
+
+        Discovery Server 에서는 서비스가 보인 직후 첫 응답이 사라질 수 있어 call() 은 새 연결마다 1초 기다린다.
+        서비스가 십여 개라 단계마다 10초 넘게 멈춰 있던 것을 시작할 때 1초로 줄인다.
+        """
+        pairs = [(getattr(self.srv, name), path) for name, path in self.COMMON]
+        try:
+            from onrobot_rg_msgs.srv import SetCommand
+            pairs.append((SetCommand, GRIPPER_SERVICE))
+        except ImportError:
+            pass
+        for kind, path in pairs:
+            if path not in self.clients:
+                self.clients[path] = self.node.create_client(kind, path)
+        for path, client in self.clients.items():
+            if not client.wait_for_service(timeout_sec=10.0):
+                print(f"(서비스 {path} 가 아직 안 보임, 필요할 때 다시 기다림)")
+        time.sleep(1.0)
+
     def call(self, service, path, **kwargs):
         """ROS 2 서비스에 요청 하나를 보내고 성공 응답을 돌려준다.
 
@@ -302,7 +341,7 @@ def select_finish_tcp(robot):
     print(f"활성 TCP {FINISH_TCP} 확인. 추가 이동은 없습니다. 실제 파지 여부는 직접 확인하세요.")
 
 
-def submit(code, tcp, lift_mm=DEFAULT_LIFT_MM, tcp_only=False, timing=False):
+def submit(code, tcp, lift_mm=DEFAULT_LIFT_MM, tcp_only=False):
     """정식 PICK은 TCP 준비와 시작 상태 재검사 후 추가 입력 없이 한 번 실행한다."""
     import rclpy
 
@@ -311,7 +350,8 @@ def submit(code, tcp, lift_mm=DEFAULT_LIFT_MM, tcp_only=False, timing=False):
     node = rclpy.create_node("skewer_pick", namespace="/dsr01/dsr_controller2")
     # 빈 그리퍼로 시작하므로 Tool 은 Tool Weight. 집기가 끝나면 Skewer / Skewer_Weight 로 바꾼다.
     robot = PickRobot(node, tcp, TOOL_NAME)
-    recorder = None
+    robot.warm_up()
+    robot.set_operation_speed()
     try:
         high_pick = not tcp_only and lift_mm == DEFAULT_LIFT_MM
         if high_pick:
@@ -329,22 +369,12 @@ def submit(code, tcp, lift_mm=DEFAULT_LIFT_MM, tcp_only=False, timing=False):
         if tcp_only:
             print("TCP 확인 완료. 이동 명령 없이 종료합니다.")
             return
-        route, current = robot.confirm_execution(target, require_go=False)
+        route, _ = robot.confirm_execution(target, require_go=False)
         if route is None:
             return
-        if timing:
-            from .timing import PickTiming
-            recorder = PickTiming(node, route, lift_mm != 0)
-            recorder.prepare()
-            # 센서 준비 중에 위치나 상태가 바뀌면 전송하지 않는다.
-            latest, latest_pose = read_pose(robot.call)
-            if check_start(latest, latest_pose) != route or math.dist(latest, current) > 0.2:
-                raise SystemExit("측정 준비 중 시작 자세 변경")
-            robot.check_controller()
-            recorder.begin = time.monotonic()
         # 문자열 하나면 예전처럼 DRL 한 번, 목록이면 Modbus 그리퍼 단계 실행.
         steps = [Step("drl", code, None)] if isinstance(code, str) else code
-        run_steps(robot, steps, target, recorder)
+        run_steps(robot, steps, target, None)
         # 송곳을 쥐었으므로 TCP 를 송곳 끝(Skewer), Tool 을 Skewer_Weight 로 바꾼다 (수동 → 설정 → 자동).
         select_finish_tcp(robot)
     finally:
@@ -352,5 +382,3 @@ def submit(code, tcp, lift_mm=DEFAULT_LIFT_MM, tcp_only=False, timing=False):
         node.destroy_node()
         if rclpy.ok():
             rclpy.shutdown()
-        if recorder and recorder.begin:
-            recorder.save()

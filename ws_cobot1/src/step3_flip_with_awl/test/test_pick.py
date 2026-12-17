@@ -13,7 +13,6 @@ from step3_flip_with_awl.skewer_pick import build_steps, describe_steps
 from step3_flip_with_awl.pick.drl import Step
 from step3_flip_with_awl.pick import runner
 from step3_flip_with_awl.pick.config import HOME, P_GRIP, P_HOME, TCP_NAME, target_pose
-from step3_flip_with_awl.pick.timing import analyze
 
 
 def test_default_lift():
@@ -108,19 +107,7 @@ def test_pose_checks():
             runner.check_result(joints, bad, P_GRIP)
 
 
-def test_timing():
-    """측정 범위 밖의 행과 짧은 움직임을 빼고 손가락 기록을 따로 집계한다."""
-    rows = []
-    for i in range(-1, 6):
-        rows.append([i / 20] + [0] * 6 + [-1] * 6 + [i / 100])
-    count, arm, fingers = analyze(rows, 0, 0.2)
-    assert count == 5
-    assert arm == [(0, 0.2)]
-    assert fingers == [(0.05, 0.2)]
-    assert analyze(rows, 0, 0.05) == (2, [], [])
-
-
-@pytest.mark.parametrize("action", ["tcp", "changed", "run", "busy", "manual", "timing"])
+@pytest.mark.parametrize("action", ["tcp", "changed", "run", "busy", "manual"])
 def test_submit(monkeypatch, action):
     """통신을 가짜 응답으로 대체해 전송 횟수, 자세 재확인과 자원 정리를 검증한다."""
     ros = Mock()
@@ -131,15 +118,9 @@ def test_submit(monkeypatch, action):
     poses = [(HOME, P_HOME), (HOME, P_HOME)]
     if action == "changed":
         poses[1] = ([0] * 6, P_GRIP)
-    if action == "timing":
-        poses.append((HOME, P_HOME))
     poses.append(([0] * 6, target_pose(100)))
     monkeypatch.setattr(runner, "read_pose", Mock(side_effect=poses))
-    recorder = Mock()
-    monkeypatch.setattr("step3_flip_with_awl.pick.timing.PickTiming", recorder)
     states = [1, 0, 1]
-    if action == "timing":
-        states.insert(0, 1)
     if action == "busy":
         states[0] = 0
     sent = []
@@ -167,8 +148,8 @@ def test_submit(monkeypatch, action):
         with pytest.raises(SystemExit):
             runner.submit("test", TCP_NAME, 100)
     else:
-        runner.submit("test", TCP_NAME, 100, tcp_only=action == "tcp", timing=action == "timing")
-    if action in ("run", "timing"):
+        runner.submit("test", TCP_NAME, 100, tcp_only=action == "tcp")
+    if action == "run":
         assert sent == [dict(robot_system=0, code="test")]
         # 집기 완료 후 송곳 끝 TCP 와 송곳 무게 Tool 로 바뀌고 자동 모드로 돌아온다.
         assert state == {"tcp": "Skewer", "tool": "Skewer_Weight", "mode": 1}
@@ -176,8 +157,6 @@ def test_submit(monkeypatch, action):
         assert sent == []
         if action == "tcp":
             assert state == {"tcp": TCP_NAME, "tool": "Tool Weight", "mode": 1}
-    if action == "timing":
-        recorder.return_value.save.assert_called_once()
     ros.create_node.return_value.destroy_node.assert_called_once()
 
 
@@ -234,6 +213,7 @@ def test_default_start_tcp(monkeypatch, case):
     mode = 0 if case == "manual" else 1
     selected = []
     modes = []
+    speeds = []
 
     def respond(self, service, path, **fields):
         """모의 제어기의 TCP와 운전 모드를 기록하고 허용하지 않은 요청은 거부한다."""
@@ -267,6 +247,9 @@ def test_default_start_tcp(monkeypatch, case):
             assert mode == 0
             tool = fields["name"]
             return
+        if path == "motion/change_operation_speed":
+            speeds.append(fields["speed"])  # 시작할 때 전체 속도를 다시 정한다 (앞 프로그램 값 무시)
+            return
         pytest.fail(path)
 
     tool = "Tool Weight" if case == "ready" else "Skewer_Weight"
@@ -281,6 +264,7 @@ def test_default_start_tcp(monkeypatch, case):
         with pytest.raises(SystemExit):
             runner.submit("test", TCP_NAME)
         confirm.assert_not_called()
+    assert speeds == [50]
     if case in ("ready", "busy", "manual"):
         assert selected == modes == []
     else:

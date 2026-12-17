@@ -180,7 +180,7 @@ def prepare_tcp(robot, auto_tcp):
 
 def describe():
     """칸 하나의 동작을 사람이 읽을 수 있게 출력한다."""
-    angle = "기록 자세" if c.ENTRY_TILT_DEG is None else f"수평에서 {c.ENTRY_TILT_DEG:g}도 아래"
+    angle = "기록 자세"
     print(f"경유 관절각 {list(c.MID_J)} → 칸 위 Z {c.SAFE_Z:g} mm 접근(관절 이동) → 접촉점 하강 ({angle}) "
           f"→ 송곳 +Z {c.INSERT_MM:g} mm 삽입 → −Z {c.BACK_MM:g} mm → Z +{c.LIFT:g} mm → J6 {c.TURN:+g}도")
     print(f"→ 찌른 높이 +{c.FORCE_START_ABOVE:g} mm 까지 하강 → 찌른 높이{f' −{c.MAX_DROP:g} mm' if c.MAX_DROP else ''} 까지 "
@@ -210,7 +210,10 @@ def connect(action):
     rclpy.init(args=[])
     node = rclpy.create_node("roll_horizontal", namespace="/dsr01/dsr_controller2")
     try:
-        action(PickRobot(node, c.TCP))
+        robot = PickRobot(node, c.TCP)
+        robot.warm_up()
+        robot.set_operation_speed()
+        action(robot)
     finally:
         node.destroy_node()
         if rclpy.ok():

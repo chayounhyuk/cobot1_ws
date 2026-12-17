@@ -7,7 +7,10 @@ TCP 가 다르면 수동 모드에서 Skewer 를 선택하고 자동 모드로 �
 --step 을 주면 칸마다 Enter 를 눌러야 전송한다. 없으면 검사 통과 즉시 진행한다.
 """
 import argparse
+import hashlib
+import json
 import math
+import os
 import time
 
 from ..roll import config as c
@@ -51,10 +54,67 @@ def report_depth(p, lowest):
     return verdict
 
 
-def run_cell(robot, name, *, step=False):
+# 칸별 경로 검사 결과 저장 (실물 실행에서만 사용, 테스트는 사용하지 않음).
+CACHE_FILE = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.realpath(__file__)))),
+                          "config", "roll_preflight_cache.json")
+CACHE_VERSION = 1  # 검사 방식이나 칸 동작 코드를 바꾸면 올린다 (저장된 결과 무효화)
+
+
+def cache_key(name):
+    """칸 좌표·동작·검사 설정이 하나라도 바뀌면 달라지는 값."""
+    from ..common import settings
+    data = {"v": CACHE_VERSION, "plan": c.plan(name), "mid": c.MID_J, "safe": c.SAFE_Z, "turn": c.TURN,
+            "retract": c.RETRACT_MM, "transit": [c.TRANSIT_MIN_Z, c.TRANSIT_SAMPLES, c.REF_J_TOL],
+            "checks": [settings.LIMITS, settings.MARGIN, settings.MAX_CHANGE, settings.STEP, settings.ANGLE_STEP]}
+    return name + ":" + hashlib.sha256(json.dumps(data, sort_keys=True).encode()).hexdigest()[:16]
+
+
+def _load_cache():
+    try:
+        with open(CACHE_FILE, encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return {}
+
+
+def _save_cache(cache):
+    os.makedirs(os.path.dirname(CACHE_FILE), exist_ok=True)
+    tmp = CACHE_FILE + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(cache, f, ensure_ascii=False, indent=1)
+    os.replace(tmp, CACHE_FILE)
+
+
+def cached_preflight(robot, joints, name):
+    """칸 경로 검사. 한 번 통과한 칸은 결과를 저장해 두고 다음부터 다시 검사하지 않는다.
+
+    칸 경로(MID_J → 칸 → MID_J)는 시작 자세와 무관하게 같으므로 저장값을 쓴다. 시작 자세에서 MID_J 까지 가는
+    관절 이동만 시작 자세에 따라 다르므로, 처음 보는 시작 자세면 그 구간만 검사한다 (몇 초).
+    """
+    key = cache_key(name)
+    cache = _load_cache()
+    entry = cache.get(key)
+    if entry is None:
+        checked = roll.preflight(robot, joints, name)
+        entry = {"space": checked.space, "approach_j": list(checked.approach_j),
+                 "mid_pose": list(checked.mid_pose), "starts": [list(joints)]}
+        cache[key] = entry
+        _save_cache(cache)
+        return checked
+    known = any(max(abs(a - b) for a, b in zip(joints, start)) <= 0.5 for start in entry["starts"])
+    if not known:
+        roll.limits(joints)
+        roll.check_transit(robot, joints, c.MID_J, f"{name} 경유 자세 이동")
+        entry["starts"] = (entry["starts"] + [list(joints)])[-10:]
+        _save_cache(cache)
+    print(f"{name}: 저장된 경로 검사 결과 사용 (좌표·설정 변경 없음)")
+    return roll.Checked(c.plan(name), entry["space"], entry["approach_j"], entry["mid_pose"])
+
+
+def run_cell(robot, name, *, step=False, use_cache=False):
     """현재 자세에서 칸 하나를 검사·전송하고 경유 자세 도착을 확인한다."""
     joints, pose = roll.snapshot(robot)
-    checked = roll.preflight(robot, joints, name)
+    checked = cached_preflight(robot, joints, name) if use_cache else roll.preflight(robot, joints, name)
     if step and input(f"\n>>> {name} 시작하려면 Enter / 여기서 끝내려면 q 후 Enter > ").strip().lower() == "q":
         raise SystemExit(f"{name} 전에 사용자가 중단 (로봇은 경유 자세에 그대로)")
     latest, _ = roll.snapshot(robot, pose)
@@ -75,14 +135,14 @@ def run_cell(robot, name, *, step=False):
           "안전 정지 여부는 펜던트 로그(reached / SAFETY STOP)에도 표시됩니다.")
 
 
-def trial(robot, cells=c.ORDER, *, step=False):
+def trial(robot, cells=c.ORDER, *, step=False, use_cache=False):
     """TCP 준비 후 칸들을 차례로 실행한다. 한 칸이라도 실패하면 그 자리에서 멈춘다."""
     roll.prepare_tcp(robot, True)
     roll.describe()
     print(f"실물 굴리기 {len(cells)}칸: {' → '.join(cells)}. Ctrl+C는 로봇을 멈추지 않습니다.")
     for index, name in enumerate(cells, 1):
         print(f"\n=== [{index}/{len(cells)}] {name} ===")
-        run_cell(robot, name, step=step)
+        run_cell(robot, name, step=step, use_cache=use_cache)
     print("\n모든 칸 완료. 송곳을 쥔 채 경유 자세에서 정지했습니다.")
 
 
@@ -95,7 +155,7 @@ def main():
     parser.add_argument("--step", action="store_true", help="칸마다 Enter 를 눌러야 전송")
     roll.add_cells_option(parser)
     args = parser.parse_args()
-    roll.connect(lambda robot: trial(robot, args.cells, step=args.step))
+    roll.connect(lambda robot: trial(robot, args.cells, step=args.step, use_cache=True))
 
 
 if __name__ == "__main__":

@@ -26,6 +26,8 @@ setup(
         'console_scripts': [
             'step3_run = step3_flip_with_awl.run_all:main',
             'roll_flip = step3_flip_with_awl.manual_tests.roll_trial:main',
+            'record_roll_targets = step3_flip_with_awl.tools.record_roll_targets:main',
+            'record_tcp_check = step3_flip_with_awl.tools.record_tcp_check:main',
         ],
     },
 )

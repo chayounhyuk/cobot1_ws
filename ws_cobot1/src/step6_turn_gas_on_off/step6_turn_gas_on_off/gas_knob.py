@@ -6,7 +6,8 @@ step6 가스불 켜기 / 끄기 - 가스레인지 손잡이를 그리퍼로 쥐�
        python3 -m step6_turn_gas_on_off.gas_knob --preview      (로봇 연결 없이 좌표만 출력)
 
 켜기: home → 이동 높이로 수직 상승 → 손잡이 위로 수평 이동 → 45mm 로 벌린 채 수직 하강
-      → 쥐기 → (순응제어 ON) 툴 Z +90도 → 놓기 → (순응제어 OFF) → 수직 상승 → home
+      → 쥐기 → (순응제어 ON) 툴 Z +90도 → 놓기 → (순응제어 OFF) → 수직 상승 → 손목 -90도 되돌림 → home
+끄기: 손잡이 위에서 손목을 켜진 방향(+90도)으로 돌린 뒤 내려가 쥐고 -90도 (손목이 홈에서 360도 감기지 않게)
 끄기: 켜진 자세(+90도)로 내려가 쥐고 → 툴 Z -90도 → 놓기 → 올라옴
 
 ※ 좌표: Base 기준 mm / deg (ZYZ), TCP GripperDA_v1 (손가락 중간)
@@ -56,11 +57,14 @@ GRIP_WAIT = 1.0            # 쥐기/놓기 후 대기 (s)
 COMPLIANCE_STX = [300, 300, 3000, 200, 200, 400]
 
 # ---------------------------------------------------------------- 속도  [직선 mm/s, 회전 deg/s]
-VEL_MOVE, ACC_MOVE = [60, 30], [60, 30]    # 이동 높이에서 이동
-VEL_SLOW, ACC_SLOW = [20, 10], [20, 10]    # 손잡이로 내려가기 / 올라오기
-VEL_TURN, ACC_TURN = [10, 20], [10, 20]    # 손잡이 돌리기 (회전 20 deg/s)
+# 2026-12-16 사용자 요청: 2배 빠르게 (위험한 부분 제외). 전체 속도 30 → 60% 로 올려 홈 이동·상승·수평 이동·복귀는 2배,
+#   손잡이 80 mm 위에서 쥐는 자리까지 내려가기와 순응제어로 돌리기는 값을 절반으로 해서 실제 속도를 예전과 같게 둠.
+VEL_MOVE, ACC_MOVE = [60, 30], [60, 30]    # 이동 높이에서 이동 (실제 = 값 × 전체 속도%)
+VEL_SLOW, ACC_SLOW = [20, 10], [20, 10]    # 홈 위 상승·하강, 손잡이 위로 정렬, 놓은 뒤 올라오기
+VEL_KNOB, ACC_KNOB = [10, 5], [10, 5]      # 손잡이로 마지막 80 mm 내려가기 (예전 [20, 10] @30% 와 실제 같은 속도)
+VEL_TURN, ACC_TURN = [5, 10], [5, 10]      # 손잡이 돌리기, 순응제어 중 (예전 [10, 20] @30% 와 실제 같은 속도, 6 deg/s)
 VEL_J, ACC_J = 30, 30
-OP_SPEED = 30                               # 전체 속도 % (실행 인자로 덮어씀)
+OP_SPEED = 60                               # 전체 속도 % (실행 인자로 덮어씀, 예전 30)
 
 HOME_J = [0.0, 0.0, 90.0, 0.0, 90.0, 0.0]
 
@@ -81,6 +85,29 @@ def plan(action):
     else:
         raise ValueError(f"on / off 중 하나: {action!r}")
     return start, turned(start, deg), deg
+
+
+def route(action, home_x, travel_z):
+    """홈 → 손잡이, 손잡이 → 홈 경유 자세 (이동 높이). 손목(J6)이 돌아온 만큼만 되돌아오게 한다.
+
+    홈과 켜진 자세는 툴 Z 로 약 180도 차이라 바로 직선 이동하면 제어기가 짧은 쪽(= 더 도는 쪽)을 골라
+    켜기 뒤 같은 방향으로 180도를 더 돌고, 홈 관절 이동에서 다시 360도 반대로 돌았다 (2026-12-16 실물).
+    그래서 항상 꺼진 자세 방향(홈에서 약 90도)을 거쳐 간다:
+      켜기: 홈 → 꺼진 방향 → (쥐고 +90) → 놓고 상승 → 꺼진 방향으로 -90 되돌림 → 홈
+      끄기: 홈 → 꺼진 방향 → 켜진 방향으로 +90 → (쥐고 -90) → 놓고 상승 → 홈
+    반환: (홈에서 손잡이 위까지 자세 목록, 손잡이 위에서 홈 위까지 자세 목록). 마지막 수직 하강·상승은 따로.
+    """
+    start, end, _ = plan(action)
+    neutral = KNOB_OFF[3:]
+    up = [*home_x[:2], travel_z, *home_x[3:]]
+    go = [up, [*start[:2], travel_z, *neutral]]
+    if list(start[3:]) != list(neutral):
+        go.append([*start[:2], travel_z, *start[3:]])
+    back = []
+    if list(end[3:]) != list(neutral):
+        back.append([*end[:2], travel_z, *neutral])
+    back.append(up)
+    return go, back
 
 
 def preview():
@@ -112,22 +139,78 @@ def main(args=None):
     action, op_speed = parse(argv)
     if action is None:
         print("사용법: ros2 run step6_turn_gas_on_off gas_knob on|off [속도 1~100]")
-        return
+        sys.exit(2)
 
     rclpy.init(args=args)
     node = rclpy.create_node("gas_knob", namespace=ROBOT_ID)
     DR_init.__dsr__node = node
     try:
         from DSR_ROBOT2 import (
-            movej, movel, get_current_posx, set_tcp, get_tcp, set_tool, get_tool,
-            set_robot_mode, ROBOT_MODE_MANUAL, ROBOT_MODE_AUTONOMOUS,
-            task_compliance_ctrl, release_compliance_ctrl, change_operation_speed,
+            movej, movel, get_current_posx, task_compliance_ctrl, release_compliance_ctrl,
         )
         from DR_common2 import posj, posx
+        import DSR_ROBOT2
     except ImportError as e:
         node.get_logger().error(f"DSR_ROBOT2 import 실패: {e}")
-        return
+        sys.exit(1)
     log = node.get_logger()
+
+    # Discovery Server 에서는 서비스가 보인 직후 첫 요청의 응답이 사라질 수 있고, DSR_ROBOT2 는 응답을 시간 제한 없이
+    # 기다려서 그대로 멈춘다 (2026-12-16 launch 에서 시작 직후 멈춤). 쓰는 서비스가 모두 보일 때까지 기다린 뒤 1초 쉬고 시작한다.
+    for cli in (DSR_ROBOT2._ros2_set_robot_mode, DSR_ROBOT2._ros2_set_current_tool, DSR_ROBOT2._ros2_set_current_tcp,
+                DSR_ROBOT2._ros2_get_current_tool, DSR_ROBOT2._ros2_get_current_tcp,
+                DSR_ROBOT2._ros2_change_operation_speed, DSR_ROBOT2._ros2_movej, DSR_ROBOT2._ros2_movel,
+                DSR_ROBOT2._ros2_get_current_posx, DSR_ROBOT2._ros2_task_compliance_ctrl,
+                DSR_ROBOT2._ros2_release_compliance_ctrl, DSR_ROBOT2._ros2_get_robot_mode):
+        while not cli.wait_for_service(timeout_sec=1.0):
+            log.info(f"서비스 기다리는 중 {cli.srv_name} ...")
+    time.sleep(1.0)
+
+    # ---------------------------------------------------- 제어기 설정 요청 (시간 제한 + 재시도)
+    # DSR_ROBOT2 의 set_robot_mode / set_tool / set_tcp / change_operation_speed 는 응답을 시간 제한 없이 기다린다.
+    # Discovery Server 에서 응답이 사라지면 그대로 멈춘다 (2026-12-16 launch 에서 수동 모드로 바뀐 채 멈춤).
+    # 이 요청들은 같은 값을 다시 보내도 결과가 같으므로 5초 안에 응답이 없으면 최대 3번까지 다시 보낸다.
+    # (이동 명령 movel / movej 는 다시 보내면 안 되므로 그대로 DSR_ROBOT2 를 쓴다)
+    from dsr_msgs2.srv import (ChangeOperationSpeed, GetCurrentTcp, GetCurrentTool, GetRobotMode,
+                               SetCurrentTcp, SetCurrentTool, SetRobotMode)
+
+    def ctrl_call(client, request, what):
+        for attempt in range(3):
+            future = client.call_async(request)
+            rclpy.spin_until_future_complete(node, future, timeout_sec=5.0)
+            if future.done() and future.result() is not None:
+                return future.result()
+            client.remove_pending_request(future)
+            log.warn(f"{what}: 5초 안에 응답 없음, 다시 보냄 ({attempt + 1}/3)")
+        raise RuntimeError(f"{what}: 응답 없음 (bringup PC / 네트워크 설정 확인) - 움직이기 전에 중단")
+
+    def set_mode(mode):
+        name = "수동" if mode == 0 else "자동"
+        if not ctrl_call(DSR_ROBOT2._ros2_set_robot_mode, SetRobotMode.Request(robot_mode=mode), f"{name} 모드 전환").success:
+            raise RuntimeError(f"{name} 모드 전환 실패")
+        for _ in range(20):
+            if ctrl_call(DSR_ROBOT2._ros2_get_robot_mode, GetRobotMode.Request(), "운전 모드 조회").robot_mode == mode:
+                return
+            time.sleep(0.1)
+        raise RuntimeError(f"{name} 모드 전환 미확인")
+
+    def setup_tool_tcp():
+        set_mode(0)                                    # Tool/TCP 설정은 수동 모드에서만 받아줌
+        if not ctrl_call(DSR_ROBOT2._ros2_set_current_tool, SetCurrentTool.Request(name=TOOL_NAME), "Tool 설정").success:
+            raise RuntimeError(f"Tool '{TOOL_NAME}' 설정 실패")
+        if not ctrl_call(DSR_ROBOT2._ros2_set_current_tcp, SetCurrentTcp.Request(name=TCP_NAME), "TCP 설정").success:
+            raise RuntimeError(f"TCP '{TCP_NAME}' 설정 실패")
+        set_mode(1)
+        tool_now = ctrl_call(DSR_ROBOT2._ros2_get_current_tool, GetCurrentTool.Request(), "Tool 조회").info
+        tcp_now = ctrl_call(DSR_ROBOT2._ros2_get_current_tcp, GetCurrentTcp.Request(), "TCP 조회").info
+        log.info(f"tool = '{tool_now}', tcp = '{tcp_now}'")
+        if tool_now != TOOL_NAME or tcp_now != TCP_NAME:
+            raise RuntimeError(f"Tool/TCP 설정 실패 (tool='{tool_now}', tcp='{tcp_now}') - 움직이기 전에 중단")
+
+    def set_speed(speed):
+        if not ctrl_call(DSR_ROBOT2._ros2_change_operation_speed, ChangeOperationSpeed.Request(speed=speed),
+                         "전체 속도 설정").success:
+            raise RuntimeError(f"속도 {speed}% 설정 실패 - 움직이기 전에 중단")
 
     # 이동이 거부되면(도달 불가 등) 다음 명령으로 넘어가지 않고 그 자리에서 중단
     _movel_raw, _movej_raw = movel, movej
@@ -167,16 +250,6 @@ def main(args=None):
             gripper("i")
         log.info(f"그리퍼 준비: 열기 45 mm, 힘 {FORCE_STEPS * 2.5:g} N")
 
-    def setup_tool_tcp():
-        set_robot_mode(ROBOT_MODE_MANUAL)               # Tool/TCP 설정은 수동 모드에서만
-        set_tool(TOOL_NAME)
-        set_tcp(TCP_NAME)
-        set_robot_mode(ROBOT_MODE_AUTONOMOUS)
-        tool_now, tcp_now = get_tool(), get_tcp()
-        log.info(f"tool = '{tool_now}', tcp = '{tcp_now}'")
-        if tool_now != TOOL_NAME or tcp_now != TCP_NAME:
-            raise RuntimeError(f"Tool/TCP 설정 실패 (tool='{tool_now}', tcp='{tcp_now}') - 움직이기 전에 중단")
-
     start, end, deg = plan(action)
     travel_z = start[2] + TRAVEL_DZ
     above = [*start[:2], start[2] + APPROACH_DZ, *start[3:]]
@@ -185,19 +258,22 @@ def main(args=None):
     try:
         setup_tool_tcp()
         prepare_gripper()                                # 서비스가 없으면 움직이기 전에 중단
-        if change_operation_speed(op_speed) != 0:
-            raise RuntimeError(f"속도 {op_speed}% 설정 실패 - 움직이기 전에 중단")
+        set_speed(op_speed)
         log.info(f"가스 {'켜기' if action == 'on' else '끄기'} · 전체 속도 {op_speed}%")
 
         movej(home, vel=VEL_J, acc=ACC_J)
         home_x = get_current_posx()[0]
+        go, back = route(action, home_x, travel_z)
         log.info(f"home 에서 수직 상승 -> 이동 높이 z {travel_z:.1f}")
-        movel(posx(home_x[0], home_x[1], travel_z, *home_x[3:]), vel=VEL_SLOW, acc=ACC_SLOW)
-        log.info("손잡이 위로 수평 이동 (수직 자세로 맞춤)")
-        movel(posx(start[0], start[1], travel_z, *start[3:]), vel=VEL_MOVE, acc=ACC_MOVE)
+        movel(posx(*go[0]), vel=VEL_SLOW, acc=ACC_SLOW)
+        log.info("손잡이 위로 수평 이동 (손목은 꺼진 손잡이 방향으로)")
+        movel(posx(*go[1]), vel=VEL_MOVE, acc=ACC_MOVE)
+        for pose in go[2:]:
+            log.info("이동 높이에서 손목만 켜진 손잡이 방향으로 +90도")
+            movel(posx(*pose), vel=VEL_SLOW, acc=ACC_SLOW)
         movel(posx(*above), vel=VEL_SLOW, acc=ACC_SLOW)
         log.info(f"손잡이로 수직 하강 {start}")
-        movel(posx(*start), vel=VEL_SLOW, acc=ACC_SLOW)
+        movel(posx(*start), vel=VEL_KNOB, acc=ACC_KNOB)
 
         gripper(GRIP_CMD)
         time.sleep(GRIP_WAIT)
@@ -214,15 +290,22 @@ def main(args=None):
 
         cur = get_current_posx()[0]                     # 순응제어로 살짝 밀렸을 수 있어 현재 위치에서 수직 상승
         movel(posx(cur[0], cur[1], travel_z, *end[3:]), vel=VEL_SLOW, acc=ACC_SLOW)
+        for pose in back[:-1]:
+            log.info("이동 높이에서 손목을 돌린 만큼 되돌림 (-90도, 꺼진 손잡이 방향)")
+            movel(posx(*pose), vel=VEL_SLOW, acc=ACC_SLOW)
         log.info("이동 높이로 home 위까지 간 뒤 수직으로 내려가 home 복귀")
-        movel(posx(home_x[0], home_x[1], travel_z, *home_x[3:]), vel=VEL_MOVE, acc=ACC_MOVE)
+        movel(posx(*back[-1]), vel=VEL_MOVE, acc=ACC_MOVE)
         movel(posx(*home_x), vel=VEL_SLOW, acc=ACC_SLOW)
         movej(home, vel=VEL_J, acc=ACC_J)
         log.info("완료")
     except KeyboardInterrupt:
         log.info("중단됨")
+        failed = True
     except RuntimeError as e:
         log.error(str(e))
+        failed = True
+    else:
+        failed = False
     finally:
         if complied:
             release_compliance_ctrl()
@@ -230,6 +313,9 @@ def main(args=None):
         node.destroy_node()
         if rclpy.ok():
             rclpy.shutdown()
+    if failed:
+        # 종료 코드 1: 연속 실행(launch)이 실패를 알고 다음 단계를 시작하지 않게 한다.
+        sys.exit(1)
 
 
 if __name__ == "__main__":
