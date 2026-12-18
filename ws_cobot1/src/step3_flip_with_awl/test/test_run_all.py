@@ -62,7 +62,7 @@ def test_cached_preflight(monkeypatch, tmp_path):
 
 
 def test_failure_before_motion_exits_3(monkeypatch):
-    """step3 도 DRL 을 보내기 전 실패면 종료 코드 3 (2026-12-18 cha). run_all 은 run_safely 로 감싼다."""
+    """step3 도 DRL 을 보내기 전 실패면 종료 코드 3. run_all 은 run_safely 로 감싼다."""
     monkeypatch.setattr(pick_runner, "MOTION_SENT", False)
     with pytest.raises(SystemExit) as caught:
         pick_runner.run_safely(lambda: (_ for _ in ()).throw(SystemExit("tcp/get_current_tcp 응답 없음")))

@@ -4,7 +4,7 @@
   <name>step1_brush_oil</name>
   <version>0.0.0</version>
   <description>열판 기름칠 경로와 붓질 시험</description>
-  <maintainer email="fugfv130@naver.com">haji</maintainer>
+  <maintainer email="maintainer@example.com">haji</maintainer>
   <license>Apache-2.0</license>
 
   <buildtool_depend>ament_python</buildtool_depend>

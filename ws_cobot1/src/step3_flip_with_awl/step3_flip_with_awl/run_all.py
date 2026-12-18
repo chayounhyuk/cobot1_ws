@@ -47,7 +47,7 @@ def run(args):
         try:
             connect(lambda robot: trial(robot, cells, step=not args.no_step, use_cache=True, grip_check=True))
             break
-        except SkewerLost as lost:               # 2026-12-17 HMI: 떨어뜨린 칸부터 송곳 집기부터 다시
+        except SkewerLost as lost:               # 떨어뜨렸으면 송곳 집기부터 다시 하고 그 칸부터 이어서
             cells = lost.cells
     print("\nstep3 완료.")
 

@@ -1,4 +1,4 @@
-"""로봇 드라이버가 다시 정상으로 응답할 때까지 기다린다. 로봇을 움직이지 않고 상태만 묻는다 (2026-12-18 cha).
+"""로봇 드라이버가 다시 정상으로 응답할 때까지 기다린다. 로봇을 움직이지 않고 상태만 묻는다.
 
     ros2 run takoyaki_scenario wait_driver [--timeout 180]
 
@@ -72,7 +72,7 @@ def main(argv=None):
                     print("드라이버 정상 (자동 모드·대기 상태) · 단계를 다시 실행합니다", flush=True)
                     return 0
             time.sleep(PERIOD)
-        print(f"{args.timeout:g}초 안에 드라이버가 정상으로 돌아오지 않음 · 팀원 PC 드라이버(bringup) 확인", flush=True)
+        print(f"{args.timeout:g}초 안에 드라이버가 정상으로 돌아오지 않음 · bringup PC 의 드라이버 확인", flush=True)
         return 1
     finally:
         node.destroy_node()

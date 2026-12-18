@@ -1,4 +1,4 @@
-"""잡기 확인 + HMI 팝업 대기 (2026-12-17 HMI 추가).
+"""잡기 확인 + HMI 팝업 대기.
 
 그리퍼를 닫은 뒤, 그리고 물건을 들고 옮기는 중간에 RG2 의 "잡음" 신호(flags bit 1)를 읽는다.
 못 잡았거나 떨어뜨렸으면 /kitchen/grip_alarm 으로 알리고, HMI(PyQt) 작업자가
@@ -46,7 +46,7 @@ class GripGuard:
         if not client.wait_for_service(timeout_sec=timeout):
             return None
         if client not in self._settled:
-            # 2026-12-18 cha: 처음 쓰는 서비스는 1초 쉬고 첫 요청 (Discovery Server 첫 응답 유실 → 잡기 확인을 건너뛰지 않게)
+            # 처음 쓰는 서비스는 1초 쉬고 첫 요청 (Discovery Server 첫 응답 유실 → 잡기 확인을 건너뛰지 않게)
             time.sleep(1.0)
             self._settled.add(client)
         future = wait_reply(self.node, client, self._Trigger.Request(), timeout, tries)
@@ -54,7 +54,7 @@ class GripGuard:
 
     def read(self):
         """(동작 중, 잡음, 폭). 읽지 못하면 None."""
-        reply = self._call(self.status_cli, tries=3)  # 2026-12-18 cha: 상태 조회는 읽기 전용이라 응답이 사라지면 다시 묻는다
+        reply = self._call(self.status_cli, tries=3)  # 상태 조회는 읽기 전용이라 응답이 사라지면 다시 묻는다
         if reply is None or not reply.success:
             return None
         try:
@@ -128,6 +128,6 @@ class _NoGuard:
 
 
 def make(step, node=None):
-    """ROS 가 돌고 있으면 GripGuard, 아니면 확인하지 않는 가짜(오프라인 시험이 예전처럼 돌게)."""
+    """ROS 가 돌고 있으면 GripGuard, 아니면 확인하지 않는 가짜(오프라인 시험용)."""
     import rclpy
     return GripGuard(step, node) if rclpy.ok() else _NoGuard()

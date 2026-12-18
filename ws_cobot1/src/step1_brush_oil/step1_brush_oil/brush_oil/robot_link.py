@@ -1,15 +1,15 @@
 """로봇·그리퍼와 통신하는 함수 모음. step1 안의 다른 파일은 통신이 필요하면 이 파일만 부른다.
 
-통신 기능은 모두 robot_common(공용)에서 가져온다. 다른 step 패키지는 import하지 않는다(2026-12-16 정리).
+통신 기능은 모두 robot_common(공용)에서 가져온다. 다른 step 패키지는 import하지 않는다.
   - robot_common.connection: 연결·해제, 자세·관절 조회, DRL 실행 대기
   - robot_common.robot_mode: 실물 제어기, 정지·대기와 자동 모드 확인    robot_common.tcp: 현재 TCP 조회
-  - robot_common.rg2: RG2 명령 서비스 확인, 명령 보내기, 상태 조회
+
 이 파일에 남은 step1 전용 기능: 붓 TCP 좌표 변환을 쓰는 도착 확인(check_arrival), 접근점 해 번호로 관절 계산(solve_joints).
 ROS 관련 import는 함수 안에서 한다. 그래서 이 파일을 불러오는 것만으로는 ROS에 연결하거나 로봇을 움직이지 않는다.
 """
 import math
 
-from robot_common import connection, geometry, rg2
+from robot_common import connection, geometry
 from robot_common.config import AUTOMATIC  # 두산 자동 모드 번호(1)
 from robot_common.robot_mode import require_idle_mode, require_real
 from robot_common.tcp import current_tcp  # noqa: F401  현재 TCP 이름 조회. cycle.py도 robot_link.current_tcp로 쓴다
@@ -114,19 +114,3 @@ def run_drl(robot, label, code, goal, goal_tcp):
     robot.start(code)
     wait_program(robot)
     check_arrival(robot, goal, goal_tcp)
-
-
-# ── RG2 그리퍼 통신 ─────────────────────────────────────────────
-def check_rg2_service(robot):
-    """RG2 명령 서비스가 하나 있는지 확인한다. 그리퍼를 움직이지 않는다(robot_common.rg2)."""
-    rg2.check_service(robot)
-
-
-def send_rg2(robot, command):
-    """RG2 서버에 명령 글자 하나를 보낸다. 숫자는 목표 폭(0.1 mm 단위), "i"/"d"는 힘 2.5 N 올림/내림이다."""
-    rg2.send(robot, command)
-
-
-def read_rg2(robot):
-    """RG2 상태를 한 번 읽어 (동작 중, 파지 감지, 폭 mm)를 반환한다(robot_common.rg2)."""
-    return rg2.read_status(robot)

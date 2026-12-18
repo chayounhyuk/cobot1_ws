@@ -24,7 +24,7 @@ def main(hand_class, description, replan_after_home):
     mode.add_argument("--check", action="store_true", help="경로와 상태만 조회")
     mode.add_argument("--run", action="store_true", help="실물 연속 실행 1회")
     parser.add_argument("--change-tcp", action="store_true", help="실행 전 등록된 그리퍼 TCP 선택 허용")
-    # 2026-12-16 (cha): 시나리오 연속 실행용. 앞 단계가 남긴 전체 속도·RG2 힘을 따라가지 않게 시작 전에 다시 정한다.
+    # 시나리오 연속 실행용. 앞 단계가 남긴 전체 속도·RG2 힘을 따라가지 않게 시작 전에 다시 정한다.
     parser.add_argument("--speed", type=int, metavar="%", help="--run 시작 전 로봇 전체 속도(1~100%%)를 정함")
     parser.add_argument("--force", type=float, metavar="N", help="--run 시작 전 RG2 힘을 정함 (2.5 N 단위, 열린 빈 그리퍼에서)")
     args = parser.parse_args()
@@ -50,7 +50,7 @@ def main(hand_class, description, replan_after_home):
     node = rclpy.create_node("step5_real_trial", namespace="/dsr01/dsr_controller2")
     try:
         robot = flakes.Robot(node, config.GRIP_TCP)
-        # 2026-12-18 cha: 경로 검사의 기구학 답을 저장해 두고 다음 실행에서 다시 쓴다 (kinematics_cache.py)
+        # 경로 검사의 기구학 답을 저장해 두고 다음 실행에서 다시 쓴다 (kinematics_cache.py)
         from .kinematics_cache import KinematicsCache
         robot.kin_cache = KinematicsCache()
         if args.run and (args.speed is not None or args.force is not None):
@@ -67,7 +67,7 @@ def main(hand_class, description, replan_after_home):
 
 
 def prepare(robot, speed, force):
-    """연속 실행에서 로봇 전체 속도와 RG2 힘만 다시 정한다. 팔은 움직이지 않는다 (2026-12-16 cha).
+    """연속 실행에서 로봇 전체 속도와 RG2 힘만 다시 정한다. 팔은 움직이지 않는다.
 
     step5 는 전체 속도를 정하지 않고(앞 프로그램 값이 제어기에 남음) RG2 힘은 드라이버에 남은 40 N 을 전제로 한다.
     힘 명령('d'/'i')은 드라이버의 현재 목표 폭으로 다시 움직이므로 열린 빈 그리퍼에서만 쓴다.

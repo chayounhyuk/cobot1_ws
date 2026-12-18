@@ -1,4 +1,4 @@
-"""기구학 답 저장 (2026-12-18 cha). 로봇·ROS 연결 없음."""
+"""기구학 답 저장. 로봇·ROS 연결 없음."""
 from types import SimpleNamespace
 
 from step5_apply_sauce import kinematics_cache as kc

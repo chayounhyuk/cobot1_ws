@@ -43,12 +43,12 @@ def snapshot(robot, expected=None):
 
 
 def check_local_environment():
-    """팀 도메인 30과 로컬 탐색 설정을 확인한다."""
+    """도메인 30과 로컬 탐색 설정을 확인한다."""
     if os.getenv("ROS_DOMAIN_ID") != "30" or os.getenv("ROS_AUTOMATIC_DISCOVERY_RANGE") != "LOCALHOST":
-        raise SystemExit("새 터미널에서 teamsod를 먼저 실행하세요.")
+        raise SystemExit("ROS_DOMAIN_ID=30, ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST 인 터미널에서 실행하세요.")
     for name in ("ROS_STATIC_PEERS", "ROS_DISCOVERY_SERVER", "ROS_SUPER_CLIENT"):
         if os.getenv(name):
-            raise SystemExit(f"{name} 설정이 있어 가상 시험을 중단합니다.")
+            raise SystemExit(f"{name} 설정이 있어 중단합니다.")
 
 
 def check_environment():

@@ -1,6 +1,6 @@
-"""저장된 기구학 답으로 만든 소스·가쓰오부시 계획이 제어기에 직접 물어 만든 계획과 똑같은지 (2026-12-18 cha).
-모형 로봇(test_model.model_arm)으로 홈에서 CyclePlan 을 세 번 만든다: 저장 없이 / 처음 저장 / 저장된 답으로.
-teamsod 환경에서 패키지 루트에서 python3 -m pytest -q test/test_cache_same_plan.py
+"""저장된 기구학 답으로 만든 소스·가쓰오부시 계획이 제어기에 직접 물어 만든 계획과 똑같은지.
+모형 로봇(conftest.model_arm)으로 홈에서 CyclePlan 을 세 번 만든다: 저장 없이 / 처음 저장 / 저장된 답으로.
+실행: 패키지 루트에서 python3 -m pytest -q test/test_cache_same_plan.py
 """
 from types import SimpleNamespace
 
@@ -8,8 +8,6 @@ from robot_common.poses import HOME, P_HOME
 from step5_apply_sauce import kinematics_cache as kc
 from step5_apply_sauce import planning
 from step5_apply_sauce.katsuobushi import real
-from test_katsuobushi_virtual import robot  # noqa: F401  (pytest 준비 함수)
-from test_model import model_arm  # noqa: F401  (pytest 준비 함수)
 
 
 def cached_robot(arm, cache, counter):
@@ -53,7 +51,7 @@ def close(a, b):
     return a == b
 
 
-def test_saved_answers_make_the_same_plan(model_arm, tmp_path):  # noqa: F811
+def test_saved_answers_make_the_same_plan(model_arm, tmp_path):
     path = str(tmp_path / "cache.json")
     plain_calls, first_calls, second_calls = [], [], []
     plain = build(model_arm, None, plain_calls)

@@ -7,8 +7,8 @@ ENV = {"PYTHONUNBUFFERED": "1"}   # 터미널에 출력이 바로 보이게
 CELLS = ("T1-0", "T1-1", "T1-2", "T1-3")   # step2 의 place 0~3 = 판 T1 의 T1-0~3
 
 
-# 2026-12-18 cha: 단계가 팔을 움직이기 전에 통신 문제로 실패하면(종료 코드 3) 드라이버가 다시 정상으로 응답할 때까지
-# 기다렸다가(wait_driver) 그 단계를 처음부터 다시 실행한다. 움직이는 도중 실패(그 밖의 코드)는 지금처럼 거기서 끝낸다.
+# 단계가 팔을 움직이기 전에 통신 문제로 실패하면(종료 코드 3) 드라이버가 다시 정상으로 응답할 때까지
+# 기다렸다가(wait_driver) 그 단계를 처음부터 다시 실행한다. 움직이는 도중 실패(그 밖의 코드)는 거기서 끝낸다.
 SAFE_RETRY_EXIT = 3
 MAX_RETRIES = 3        # 한 단계를 다시 실행하는 최대 횟수
 WAIT_TIMEOUT = 180     # 드라이버가 돌아오기를 기다리는 최대 시간(초)
@@ -52,7 +52,7 @@ def chain(steps, env=None, retries=MAX_RETRIES, wait_timeout=WAIT_TIMEOUT):
             if event.returncode == 0:
                 return run(index, attempt)
             return stop(f"=== {name} 실패 (종료 코드 {SAFE_RETRY_EXIT}). 드라이버가 {wait_timeout}초 안에 돌아오지 않아 "
-                        "다음 단계를 시작하지 않습니다. 팀원 PC 드라이버(bringup)를 확인하세요. ===", f"{name} failed")
+                        "다음 단계를 시작하지 않습니다. bringup PC 의 드라이버를 확인하세요. ===", f"{name} failed")
 
         return [waiter, RegisterEventHandler(OnProcessExit(target_action=waiter, on_exit=on_exit))]
 

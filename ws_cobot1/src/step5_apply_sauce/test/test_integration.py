@@ -1,5 +1,5 @@
 """실물용 통합 코드(execution.cycle, 기본 NoGripHand 판정)를 모의 서비스로 실행해 DRL, TCP, 개방 순서와 중단을 확인한다.
-teamsod 후 패키지 루트에서 python3 -m pytest -q test/test_integration.py
+실행: 패키지 루트에서 python3 -m pytest -q test/test_integration.py
 실물 연결을 하지 않는다. 검사에서는 쓰기가 없고 실행에서는 두 공정이 한 번 이어져야 한다.
 """
 from unittest.mock import Mock
@@ -112,7 +112,7 @@ def test_cycle(rig, monkeypatch):
     sent = [item.args[0] for item in rig.start.call_args_list]
     assert sent[:10] == expected
     assert len(sent) == 13
-    # 2026-12-18 cha: 도포는 사인파 경유점 48개를 movesx 한 줄로 (예전 지그재그 movel 7개)
+    # 도포는 사인파 경유점 48개를 movesx 한 줄로
     assert sent[5].startswith("movesx(") and sent[5].count("posx(") == box_140_short.SEGMENTS == 48
     assert sent[-2].startswith("movesj(")
     assert commands(rig) == ["650", "350", "340", "330", "320", "310", "300",

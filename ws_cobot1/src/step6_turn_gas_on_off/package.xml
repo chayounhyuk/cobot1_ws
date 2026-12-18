@@ -4,7 +4,7 @@
   <name>step6_turn_gas_on_off</name>
   <version>0.0.0</version>
   <description>Turn the gas burner on and off (Doosan M0609 + RG2)</description>
-  <maintainer email="dltn702600@gmail.com">cha</maintainer>
+  <maintainer email="maintainer@example.com">cha</maintainer>
   <license>MIT</license>
 
   <depend>rclpy</depend>

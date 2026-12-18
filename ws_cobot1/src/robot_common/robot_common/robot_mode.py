@@ -35,7 +35,7 @@ def switch_mode(robot, target):
 def require_ready(robot):
     """실물 제어기이고, DRL과 로봇이 정지·대기 상태이며, 자동 모드인지 확인한다. 아니면 중단(SystemExit)한다.
 
-    그리퍼 명령이나 DRL을 보내기 직전에 쓴다(2026-12-16 step1 robot_link.check_ready에서 옮김).
+    그리퍼 명령이나 DRL을 보내기 직전에 쓴다.
     """
     require_real(robot)
     require_idle_mode(robot, AUTOMATIC)

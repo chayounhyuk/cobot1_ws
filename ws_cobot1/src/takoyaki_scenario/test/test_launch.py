@@ -23,7 +23,7 @@ def text(ctx, proc):
 def commands(module, **config):
     """성공(종료 코드 0)이 이어질 때 실행되는 명령 순서와, 첫 단계 실패 시 다음 단계를 안 띄우는지.
 
-    2026-12-18: 다음 단계 동작은 앞 단계가 끝날 때 만들어진다 → [프로세스, 끝났을 때 처리] 를 따라간다.
+    다음 단계 동작은 앞 단계가 끝날 때 만들어진다 → [프로세스, 끝났을 때 처리] 를 따라간다.
     """
     ctx = LaunchContext()
     ctx.launch_configurations.update(config)
@@ -45,7 +45,7 @@ def test_full_scenario_order():
                      count="1", step2_speed="50", cells="")
     assert order == [
         "ros2 run step6_turn_gas_on_off gas_knob on 60",
-        "ros2 run step1_brush_oil brush_oil --execute --yes --count 1",  # 2026-12-17 HMI: 주문 개수만큼
+        "ros2 run step1_brush_oil brush_oil --execute --yes --count 1",  # 주문 개수만큼
         "ros2 run step2_place_on_griddle takoyaki_pick_and_place 50 --count 1",
         "ros2 run step3_flip_with_awl step3_run --no-step --cells T1-0",
         "ros2 run step4_pack_to_box pack_to_box --no-step --cells T1-0",
@@ -75,7 +75,7 @@ def base(**extra):
 
 
 def test_retry_after_driver_comes_back():
-    """종료 코드 3 (팔을 움직이기 전 통신 문제) → wait_driver → 같은 단계를 다시 → 성공하면 다음 단계 (2026-12-18)."""
+    """종료 코드 3 (팔을 움직이기 전 통신 문제) → wait_driver → 같은 단계를 다시 → 성공하면 다음 단계."""
     ctx = LaunchContext()
     ctx.launch_configurations.update(base(**{"from": "gas_off"}))
     proc, handler = load("takoyaki.launch.py").setup(ctx)

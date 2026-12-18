@@ -1,48 +1,7 @@
-"""팀 M0609 모형으로 가쓰오부시 전체 경로와 DRL 재사용을 비교한다.
-같은 ws_cobot1/src에 Step 3, ws_dsr에 팀 URDF가 있어야 한다. 모형 준비 함수는 이 폴더의 test_katsuobushi_virtual에 있다.
-teamsod 후 패키지 루트에서 python3 -m pytest -qs test/test_model.py
-로봇에 접속하지 않는다. 단독 시험의 초기 개방만 빠지고 나머지 DRL은 같아야 한다.
+"""URDF M0609 모형으로 가쓰오부시 전체 경로 계획과 역기구학 답 재사용을 확인한다.
+로봇에 접속하지 않는다. 모형 준비 함수(model_arm)는 conftest.py 에 있다.
 """
-from types import SimpleNamespace
-from unittest.mock import Mock
-
-import numpy as np
-import pytest
-from dsr_msgs2 import srv
-from robot_common.geometry import rotation
-from robot_common.poses import HOME, P_HOME
-from robot_common.virtual import flange_target
 from step5_apply_sauce import planning
-from test_katsuobushi_virtual import robot  # noqa: F401  (pytest 준비 함수)
-
-
-# 옛 step5_apply_sauce/test/test_katsuobushi_real.py의 model_arm을 옮겨 왔다.
-@pytest.fixture
-def model_arm(robot):
-    """플랜지 모형에 실물 TCP를 적용해 전체 관절 경로와 도포 각도를 검사한다."""
-    arm = Mock(srv=srv)
-    home = robot.forward(HOME)
-
-    def forward(joints):
-        """플랜지에서 활성 TCP 위치와 방향을 복원한다."""
-        flange = robot.forward(joints)
-        change = rotation(flange) * rotation(home).inv()
-        xyz = change.apply(np.subtract(P_HOME[:3], home[:3])) + flange[:3]
-        abc = (change * rotation(P_HOME)).as_euler("ZYZ", degrees=True)
-        return xyz.tolist() + abc.tolist()
-
-    def call(service, path, **fields):
-        """활성 TCP 목표를 플랜지 모델로 전달한다."""
-        service.Request(**fields)
-        if path == "aux_control/get_current_solution_space":
-            return SimpleNamespace(sol_space=2)
-        if path == "motion/ikin":
-            fields["pos"] = flange_target(fields["pos"], home)
-        return robot.call(service, path, **fields)
-
-    arm.forward.side_effect = forward
-    arm.call.side_effect = call
-    return arm
 
 
 def test_complete_topping(model_arm):

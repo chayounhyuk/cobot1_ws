@@ -95,7 +95,7 @@ def apply_topping(robot, hand, plan, joints, pose, log):
 def cycle(robot, execute=False, change_tcp=False, hand_class=None, replan_after_home=False):
     """기본은 읽기 전용이다. 실행 요청 때만 TCP 선택을 허용하고 두 공정을 한 번 진행한다.
 
-    기본값은 2026-12-16 실물 성공 설정이다(그리퍼 NoGripHand, 홈 복귀 뒤 재계산 생략).
+    기본값은 실물 실행 설정이다(그리퍼 NoGripHand, 홈 복귀 뒤 재계산 생략).
     hand_class: 그리퍼 판정 클래스. None이면 grip_hands.NoGripHand를 쓴다.
     replan_after_home: True이면 홈 복귀 뒤 실측 홈에서 전체 경로를 다시 계산한다.
         False이면 홈 관절각(0.2도 이내)과 홈 좌표만 확인하고 이동 전 예상 홈으로 만든 계획을 쓴다.
@@ -111,7 +111,7 @@ def cycle(robot, execute=False, change_tcp=False, hand_class=None, replan_after_
         home = controller.predict_home(robot, joints, pose, goals)
         plan = planning.CyclePlan(calc, P_HOME, home)
     else:
-        # 2026-12-18 cha: 홈(관절 0.2도·TCP 1 mm 이내, controller.route 가 확인)이면 실측값 대신 정확한 홈 값으로 계획한다.
+        # 홈(관절 0.2도·TCP 1 mm 이내, controller.route 가 확인)이면 실측값 대신 정확한 홈 값으로 계획한다.
         # 실측값은 실행마다 소수점 아래가 조금씩 달라 같은 경로라도 제어기에 새로 물어야 했다. 이렇게 하면 매번 같은
         # 계산이 되어 저장된 기구학 답(kinematics_cache)을 그대로 쓴다. 홈 밖에서 시작할 때(위 goals)와 같은 방식.
         plan = planning.CyclePlan(calc, P_HOME, list(HOME))

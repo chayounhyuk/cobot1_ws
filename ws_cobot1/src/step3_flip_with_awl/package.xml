@@ -4,7 +4,7 @@
   <name>step3_flip_with_awl</name>
   <version>0.0.0</version>
   <description>송곳 집기와 타코야끼 뒤집기 시험</description>
-  <maintainer email="fugfv130@naver.com">haji</maintainer>
+  <maintainer email="maintainer@example.com">haji</maintainer>
   <license>Apache-2.0</license>
 
   <buildtool_depend>ament_python</buildtool_depend>

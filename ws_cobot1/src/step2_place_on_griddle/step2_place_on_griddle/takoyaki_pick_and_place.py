@@ -1,7 +1,7 @@
 """
 타꼬야끼(아이클레이 모형) pick & place  -  그리퍼로 직접 잡는 방식 (직접교시 좌표 사용)
 
-- 바닥에 놓인 타꼬야끼 8개 중 사용자가 입력한 N개를, 도착 칸 8개에 차례대로 옮긴다.
+- 바닥에 놓인 타꼬야끼 8개 중 N개를, 도착 칸 8개에 차례대로 옮긴다.
   pick i  ->  place i   (i = 0 ~ N-1)
 - 좌표는 직접교시로 저장해 둔 config/takoyaki_taught_poses.json 을 그대로 사용
     pick  i : 손가락을 벌린 채 "닫으면 잡히는" 자세
@@ -14,7 +14,7 @@
   Modbus TCP 로 Compute Box(192.168.1.1)에 전달 (폭 28mm / 45mm, 힘 2.5N)
 ※ 실물 전용 (Tool/TCP 는 펜던트에 등록된 이름 사용)
 ※ 실행: ros2 run step2_place_on_griddle takoyaki_pick_and_place [속도%] [--count N]
-   --count 를 주면 개수를 묻지 않음 (step2→3→4 연속 실행 launch 용). 실패하면 종료 코드 1
+   --count 를 주면 개수를 묻지 않음 (시나리오 launch 용). 실패하면 종료 코드 1
 """
 import json
 import os
@@ -57,17 +57,15 @@ GRIP_WAIT = 1.0                            # 쥐기/놓기 후 대기 (s)
 #   → 시작할 때 'd' 를 16번 보내 0N 으로 내리고 'i' 를 1번 보내 2.5N 으로 맞춤 (3N 은 불가)
 FORCE_DOWN_STEPS = 16                      # 40N 에서 2.5N 씩 16번 → 0N
 FORCE_UP_STEPS = 1                         # 0N 에서 2.5N 씩 1번 → 2.5N
-GRIP_CMD = "280"                           # 쥐기 28mm (2026-12-14 실물에서 결정)
+GRIP_CMD = "280"                           # 쥐기 28mm
 OPEN_CMD = "450"                           # 열기 45mm (공 30mm 양옆 7.5mm 여유, 다른 줄 공에 안 닿음)
 
 # ---------------------------------------------------------------- 속도  [직선 mm/s, 회전 deg/s]
-# 2026-12-16 사용자 요청: step3·4 와 비슷한 속도로 (위험한 부분 제외). 전체 속도 30 → 50% (step3·4 와 같은 비율) 로 올리고,
-#   이동 높이 이동·홈 관절 이동은 그만큼 빨라지게 두고 (실제 18 → 30 mm/s, step4 이동과 같음),
-#   공에 다가가 잡기·들어 올리기와 순응제어 내려놓기는 실제 속도가 예전(30%)과 같도록 값을 0.6 배로 낮춤.
-VEL_MOVE, ACC_MOVE = [90, 45], [90, 45]    # 이동 높이에서 이동 (실제 = 값 × 전체 속도%). 예전 [60, 30]  # 2026-12-17 HMI: 이동만 하는 구간 1.5배 (잡기·놓기·찌르기 구간은 그대로)
-VEL_SLOW, ACC_SLOW = [12, 6], [12, 6]      # 잡으러 내려가기 / 들어 올리기 (예전 [20, 10] @30% 와 실제 같은 속도)
-VEL_PLACE, ACC_PLACE = [6, 6], [6, 6]      # 판에 내려놓기, 순응제어 중 (예전 [10, 10] @30% 와 실제 같은 속도)
-VEL_J, ACC_J = 60, 60                      # 홈 관절 이동 (예전 40)  # 2026-12-17 HMI: 이동만 하는 구간 1.5배 (잡기·놓기·찌르기 구간은 그대로)
+# 이동 높이 이동·홈 관절 이동은 빠르게, 공에 다가가 잡기·들어 올리기와 순응제어 내려놓기는 천천히.
+VEL_MOVE, ACC_MOVE = [90, 45], [90, 45]    # 이동 높이에서 이동 (실제 속도 = 값 × 전체 속도%)
+VEL_SLOW, ACC_SLOW = [12, 6], [12, 6]      # 잡으러 내려가기 / 들어 올리기
+VEL_PLACE, ACC_PLACE = [6, 6], [6, 6]      # 판에 내려놓기, 순응제어 중
+VEL_J, ACC_J = 60, 60                      # 홈 관절 이동 (도/s)
 # 전체 속도 비율 (%) = 펜던트 속도 슬라이더와 같은 기능. 모든 동작에 곱해짐
 # 실행할 때 숫자를 붙이면 그 값으로: ros2 run step2_place_on_griddle takoyaki_pick_and_place 50
 OP_SPEED = 50
@@ -151,7 +149,7 @@ def main(args=None):
     # 확인 없이 다음 명령으로 넘어가면 예상 못 한 대각선 경로로 움직임 -> 거부되면 즉시 중단
     _movel_raw, _movej_raw = movel, movej
 
-    # HMI STOP(일시정지)·정지가 걸리면 movel/movej 가 목표 도착 전에 돌아와 다음 단계로 넘어감 (2026-12-16 실기).
+    # HMI STOP(일시정지)·정지가 걸리면 movel/movej 가 목표 도착 전에 돌아와 다음 단계로 넘어간다.
     # → 목표에 실제로 도착할 때까지 기다린다. START 로 다시 움직이면 이어서 진행, 오래 멈춰 있으면 중단.
     ARRIVE_MM, ARRIVE_DEG = 1.0, 0.5
     IDLE_GIVE_UP = 60.0     # 안 움직이는데 도착 못 한 채 이만큼 지나면 중단 (비상정지 등)
@@ -185,12 +183,12 @@ def main(args=None):
                     raise RuntimeError(f"목표 미도달 · 정지됨 - 그 자리에서 중단: {[round(v, 1) for v in target]}")
             else:
                 idle_since = None            # START 로 다시 움직이는 중
-            time.sleep(0.25)  # 2026-12-18 cha: 0.1 → 0.25 (조회 2개씩, 드라이버에 몰리지 않게)
+            time.sleep(0.25)  # 조회 2개씩이라 드라이버에 요청이 몰리지 않게 간격을 둔다
 
-    # 2026-12-17 HMI: 도착을 기다리는 이동은 비동기(amovel/amovej)로 보낸다. 동기 이동은 끝날 때까지 드라이버를 붙잡아
-    # 그동안 제어권·상태 신호와 HMI STOP(일시정지)까지 멈췄다 (가스 켜기 실기). 도착 확인은 wait_arrival 이 한다.
-    # 도착을 기다리지 않는 순응제어 이동(arrive=False)만 예전처럼 동기로 보낸다.
-    motion_sent = [False]   # 2026-12-18 cha: 팔 이동 명령을 하나라도 보냈는지 (안 보냈으면 실패 시 종료 코드 3)
+    # 도착을 기다리는 이동은 비동기(amovel/amovej)로 보낸다. 동기 이동은 끝날 때까지 드라이버를 붙잡아
+    # 그동안 제어권·상태 신호와 HMI STOP(일시정지)까지 멈춘다. 도착 확인은 wait_arrival 이 한다.
+    # 도착을 기다리지 않는 순응제어 이동(arrive=False)만 동기로 보낸다.
+    motion_sent = [False]   # 팔 이동 명령을 하나라도 보냈는지 (안 보냈으면 실패 시 종료 코드 3)
 
     def movel(pos, arrive=True, **kw):
         motion_sent[0] = True
@@ -224,7 +222,7 @@ def main(args=None):
     grip_cli = grip_node.create_client(SetCommand, "/onrobot/sendCommand")
 
     # Discovery Server 에서는 서비스가 보인 직후 첫 응답이 사라질 수 있고 DSR_ROBOT2 는 시간 제한 없이 기다린다.
-    # 쓰는 서비스가 모두 보일 때까지 기다린 뒤 1초 쉬고 시작한다 (예전 0.5초).
+    # 쓰는 서비스가 모두 보일 때까지 기다린 뒤 1초 쉬고 시작한다.
     for cli in (DSR_ROBOT2._ros2_movej, DSR_ROBOT2._ros2_movel,
                 DSR_ROBOT2._ros2_set_current_tcp, DSR_ROBOT2._ros2_set_current_tool,
                 DSR_ROBOT2._ros2_get_current_tcp, DSR_ROBOT2._ros2_get_current_tool,
@@ -238,7 +236,7 @@ def main(args=None):
 
     # ---------------------------------------------------- 제어기 설정 요청 (시간 제한 + 재시도)
     # DSR_ROBOT2 의 set_robot_mode / set_tool / set_tcp / change_operation_speed 는 응답을 시간 제한 없이 기다린다.
-    # Discovery Server 에서 응답이 사라지면 그대로 멈춘다 (2026-12-16 launch 에서 수동 모드로 바뀐 채 멈춤).
+    # Discovery Server 에서 응답이 사라지면 그대로 멈춘다.
     # 이 요청들은 같은 값을 다시 보내도 결과가 같으므로 5초 안에 응답이 없으면 최대 3번까지 다시 보낸다.
     # (이동 명령 movel / movej 는 다시 보내면 안 되므로 그대로 DSR_ROBOT2 를 쓴다)
     from dsr_msgs2.srv import (ChangeOperationSpeed, GetCurrentTcp, GetCurrentTool, GetRobotMode,
@@ -252,7 +250,7 @@ def main(args=None):
                 return future.result()
             client.remove_pending_request(future)
             log.warn(f"{what}: 5초 안에 응답 없음, 다시 보냄 ({attempt + 1}/3)")
-            time.sleep(1.0)  # 2026-12-18 cha: 바로 다시 보내면 밀린 드라이버에 요청만 더 쌓인다
+            time.sleep(1.0)  # 바로 다시 보내면 밀린 드라이버에 요청만 더 쌓인다
         raise RuntimeError(f"{what}: 응답 없음 (bringup PC / 네트워크 설정 확인) - 움직이기 전에 중단")
 
     def set_mode(mode):
@@ -320,7 +318,7 @@ def main(args=None):
         x, y, pz, a, b, c = p
         movel(posx(x, y, pz if z is None else z, a, b, c), arrive=arrive, vel=vel, acc=acc)
 
-    # 2026-12-17 HMI: 잡기 확인. 못 잡거나 옮기다 떨어뜨리면 그리퍼를 열고 이동 높이에서 기다린 뒤
+    # 잡기 확인. 못 잡거나 옮기다 떨어뜨리면 그리퍼를 열고 이동 높이에서 기다린 뒤
     # HMI 팝업에서 [다시 잡기] 를 누르면 그 공을 처음부터 다시 집는다. [공정 중단] 이면 GripAbort(RuntimeError) 로 종료.
     def lost(i, text):
         release()
@@ -430,7 +428,7 @@ def main(args=None):
         rclpy.shutdown()
     if failed:
         # 종료 코드 1: 연속 실행(launch)이 실패를 알고 다음 단계를 시작하지 않게 한다.
-        # 종료 코드 3 (2026-12-18 cha): 팔을 움직이는 명령을 아직 하나도 보내지 않은 채 실패 (대개 드라이버 통신).
+        # 종료 코드 3: 팔을 움직이는 명령을 아직 하나도 보내지 않은 채 실패 (대개 드라이버 통신).
         #   launch 가 드라이버 응답을 기다렸다가 이 단계를 처음부터 다시 실행한다 (다시 해도 안전).
         sys.exit(1 if motion_sent[0] else 3)
 

@@ -14,7 +14,6 @@ setup(
     install_requires=['setuptools'],
     zip_safe=True,
     maintainer='cha',
-    maintainer_email='dltn702600@gmail.com',
     description='Pick flipped takoyaki with the skewer and drop them at the packing table',
     license='MIT',
     entry_points={

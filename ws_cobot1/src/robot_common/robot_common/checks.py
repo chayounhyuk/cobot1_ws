@@ -1,7 +1,4 @@
-"""전송 전에 ROS 환경, 좌표 값과 관절각을 확인한다. 로봇 상태를 변경하지 않는다.
-
-2026-12-16 step3 common/checks.py에서 같은 내용으로 옮겼다.
-"""
+"""전송 전에 ROS 환경, 좌표 값과 관절각을 확인한다. 로봇 상태를 변경하지 않는다 (step3 common/checks.py 와 같은 기준)."""
 import math
 import os
 
@@ -46,19 +43,18 @@ def snapshot(robot, expected=None):
 
 
 def check_local_environment():
-    """팀 도메인 30과 로컬 탐색 설정(teamsod)을 확인한다."""
+    """도메인 30과 로컬 탐색 설정을 확인한다."""
     if os.getenv("ROS_DOMAIN_ID") != "30" or os.getenv("ROS_AUTOMATIC_DISCOVERY_RANGE") != "LOCALHOST":
-        raise SystemExit("새 터미널에서 teamsod를 먼저 실행하세요.")
+        raise SystemExit("ROS_DOMAIN_ID=30, ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST 인 터미널에서 실행하세요.")
     for name in ("ROS_STATIC_PEERS", "ROS_DISCOVERY_SERVER", "ROS_SUPER_CLIENT"):
         if os.getenv(name):
-            raise SystemExit(f"{name} 설정이 있어 가상 시험을 중단합니다.")
+            raise SystemExit(f"{name} 설정이 있어 중단합니다.")
 
 
 def check_environment():
-    """도메인 30 로컬 환경(teamsod), 또는 강의실 서버를 명시한 도메인 30·31만 허용한다.
+    """도메인 30 로컬 환경, 또는 강의실 서버를 명시한 도메인 30·31만 허용한다.
 
-    2026-12-16 (cha): step3 common/checks.py 와 같은 기준으로 맞춤. 로봇 랜선 PC 의 bringup 이 도메인 30 +
-    강의실 Discovery Server 로 떠 있어 이 설정도 허용한다. ROS_AUTOMATIC_DISCOVERY_RANGE=SUBNET 은
+    로봇 랜선 PC 의 bringup 이 도메인 30 + 강의실 Discovery Server 로 떠 있는 구성도 허용한다. ROS_AUTOMATIC_DISCOVERY_RANGE=SUBNET 은
     /opt/ros/jazzy/setup.bash 가 비어 있을 때 넣는 기본값이라 허용한다 (LOCALHOST 등 다른 값은 거부).
     """
     domain = os.getenv("ROS_DOMAIN_ID")

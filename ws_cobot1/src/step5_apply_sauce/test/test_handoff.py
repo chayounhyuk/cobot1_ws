@@ -1,5 +1,5 @@
 """팀 환경에서 후퇴 오차와 통신 오류를 모의한다. 실물 연결은 없다.
-teamsod 후 패키지 루트에서 python3 -m pytest -q test/test_handoff.py
+실행: 패키지 루트에서 python3 -m pytest -q test/test_handoff.py
 정상이면 추가 이동이 없고, 확인된 오차만 재접근하며 실패를 반복하지 않아야 한다.
 """
 from types import SimpleNamespace

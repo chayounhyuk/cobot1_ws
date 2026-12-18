@@ -1,7 +1,6 @@
-"""실물 시작 조건에서 RG2 제어·상태 서비스가 각각 하나씩 준비됐는지 찾는 부품(옛 이름 katsuobushi_connection_trial).
+"""실물 시작 조건에서 RG2 제어·상태 서비스가 각각 하나씩 준비됐는지 찾는 부품.
 
 execution.py가 discover()를 불러 쓴다. 서비스 목록만 확인하고 팔 이동, 그리퍼 제어, 상태 요청은 하지 않는다.
-직접 실행하는 명령은 없다(단독 연결 시험 main과 check_connection은 정리하며 삭제).
 """
 from time import monotonic, sleep
 

@@ -2,13 +2,13 @@
 
 InitialHand: 두 통의 개방 65 mm, 파지·복원 35 mm에 ±3 mm 실측 폭과 파지 감지 신호를 모두 확인한다.
              고무통에서는 파지 감지가 켜지지 않아 멈추므로 실물에서는 쓰지 않는다(테스트와 비교용).
-NoGripHand: InitialHand를 물려받아 RG2가 멈췄는지만 판정한다. 2026-12-16 실물 성공에 쓴 판정이다.
+NoGripHand: InitialHand를 물려받아 RG2가 멈췄는지만 판정한다. 실물 실행에 쓰는 판정이다.
 execution.cycle()의 hand_class로 넘겨 바꿔 끼운다. 로봇을 직접 움직이지 않는다.
 """
 from .sauce import automatic_hand, progressive_width, real_config, real_rg2
 
 
-# 두 통의 개방 목표 65 mm에 적용하는 사용자 승인 오차(mm).
+# 두 통의 개방 목표 65 mm에 적용하는 허용 오차(mm).
 OPEN_TOL_MM = 3.0
 HOLD_TOL_MM = 3.0  # 두 통의 파지와 소스통 복원 목표 35 mm에 적용하는 승인 오차(mm).
 

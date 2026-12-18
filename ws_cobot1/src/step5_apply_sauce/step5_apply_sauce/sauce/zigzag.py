@@ -1,7 +1,6 @@
 """지그재그 도포 구간의 점과 조임 각도 표본을 계산하는 경로 부품.
 
 box_140_path.py, real_path.py, cycle_motion.py가 불러 쓴다. 로봇 연결과 실행 기능은 없다.
-옛 teamsodvir 단독 시험(cycle, main 등)은 정리하며 삭제했다.
 """
 import math
 
@@ -22,7 +21,7 @@ def zigzag_points(start):
         raise ValueError("반복 수는 양의 정수, 주기당 경유점 수는 양의 4의 배수여야 합니다.")
     count = cycles * steps
     if count > settings.MAX_POINTS:
-        raise ValueError("가상 제어기의 경유점 수를 초과했습니다.")
+        raise ValueError("제어기의 경유점 수 상한을 초과했습니다.")
     a, b = math.radians(start[3]), math.radians(start[4])
     if abs(math.cos(b)) > 1e-6:
         raise ValueError("수평 손끝 자세가 필요합니다.")

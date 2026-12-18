@@ -120,7 +120,7 @@ def finish_plan(robot, grip, joints, aligned, cycles):
     # 도포 끝의 TCP 위치를 유지하고 파지할 때의 방향으로 되돌린다.
     upright = [*pose[:3], *lifted[3:]]
     line("도포 끝점에서 바로 통 세우기 · 파지 자세 복원", upright)
-    # 2026-12-18 cha: 통 세우기(되돌리기)는 TCP 위치를 유지하며 자세만 돌리는 직선 이동이라 회전 속도가 정렬용 3 도/s 였다.
+    # 통 세우기(되돌리기)는 TCP 위치를 유지하며 자세만 돌리는 직선 이동이다. 정렬용 회전 속도(3 도/s)가 아니라
     # 뒤집기와 같은 속도로 돌도록 "flip" 표시 (real.drl 이 FLIP_V / FLIP_A 회전 속도를 쓴다).
     moves[-1] = (*moves[-1][:4], "flip")
     print(f"복귀 계획 · 도포 높이에서 통 세우기 · J3 {current[2]:.2f}도")

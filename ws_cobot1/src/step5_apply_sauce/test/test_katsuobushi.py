@@ -1,4 +1,4 @@
-"""teamsod 후 python3 -m pytest -q test/test_katsuobushi.py 실행.
+"""실행: 패키지 루트에서 python3 -m pytest -q test/test_katsuobushi.py
 실물 없이 소스 종료점 연결, 파지 각도 분리와 이동 중 수직 왕복을 확인한다.
 """
 import pytest

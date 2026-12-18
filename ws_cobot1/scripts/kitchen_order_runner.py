@@ -1,20 +1,19 @@
 #!/usr/bin/env python3
-"""Runs on the robot PC (the one that runs the team's motion code).
-Takes orders from ROS /kitchen/order and, one at a time, runs the team's whole scenario for each
-(2026-12-17 main: gas on → brush → step2 → step3 → step4 → sauce → gas off):
+"""주문 러너: ROS 토픽 /kitchen/order 로 들어온 주문을 하나씩 받아 주문마다 전체 시나리오를 실행한다.
+로봇 동작 코드를 실행하는 PC 에서 돌린다.
 
-    ros2 launch takoyaki_scenario takoyaki.launch.py count:=<balls> speed:=<speed> step2_speed:=<speed>
-    (speed:= sets every step's overall speed %, 2026-12-17; step2_speed:= is kept for a launch without speed:=)
+    ros2 launch takoyaki_scenario takoyaki.launch.py count:=<알 수> speed:=<속도> step2_speed:=<속도>
+    (가스 켜기 → 붓 → step2 → step3 → step4 → 소스 → 가스 끄기. speed:= 는 모든 단계의 전체 속도 %)
 
-    python3 kitchen_order_runner.py                    # dry run: prints what it would run, robot does not move
-    python3 kitchen_order_runner.py --run 50           # real scenario, every step at 50 %
-    python3 kitchen_order_runner.py --run 30 --step2   # old way: step2 only, ball count typed into its prompt
+    python3 kitchen_order_runner.py                    # 연습: 실행할 명령만 출력, 로봇은 움직이지 않음
+    python3 kitchen_order_runner.py --run 50           # 실제 실행, 모든 단계 50 %
+    python3 kitchen_order_runner.py --run 30 --step2   # step2 만 (알 수는 step2 입력창에 넣음)
 
-While the scenario runs, each step's start / done / fail is read from the launch log and published:
-  /kitchen/progress (JSON {"order", "step", "event", "reason"}) → HMI relay → order DB (kiosk, Gantt)
-  /kitchen/step     (recipe step name, '' when finished)       → HMI 3D tool in hand
-Status lines on /kitchen/order_status: "A-012 · 3알 · 접수 / 조리 시작 / 조리 완료 / 중단 · step3 · 이유"
-(--step2: 로딩 시작 / 로딩 완료 / 실패 · 이유). The team code is not changed.
+실행 중에는 launch 로그에서 단계별 시작 / 완료 / 실패를 읽어 다음 토픽으로 내보낸다:
+  /kitchen/progress (JSON {"order", "step", "event", "reason"}) → HMI 릴레이 → 주문 DB (키오스크, 진행 표)
+  /kitchen/step     (진행 중인 단계 이름, 끝나면 '')            → HMI 3D 화면의 손에 든 도구
+/kitchen/order_status 상태 문자열: "A-012 · 3알 · 접수 / 조리 시작 / 조리 완료 / 중단 · step3 · 이유"
+(--step2: 로딩 시작 / 로딩 완료 / 실패 · 이유).
 """
 import json
 import re
@@ -63,7 +62,7 @@ class ScenarioWatch:
             self.errors[child.group(1)] = child.group(2)
         for pattern, event in ((STARTED, 'start'), (DONE, 'done'), (FAILED, 'fail'), (DIED, 'fail')):
             match = pattern.search(line)
-            # 2026-12-18 cha: 종료 코드 3 = 팔을 움직이기 전 통신 문제. launch 가 드라이버를 기다렸다가 그 단계를
+            # 종료 코드 3 = 팔을 움직이기 전 통신 문제. launch 가 드라이버를 기다렸다가 그 단계를
             # 다시 실행하므로 실패가 아니다 (정말 포기하면 launch 가 "=== 단계 실패 (종료 코드 3) ===" 를 남긴다).
             if match and pattern is DIED and match.group(2) == '3':
                 self.errors.pop(match.group(1), None)
@@ -94,7 +93,7 @@ def step2_command(speed):
 
 def in_pty(cmd):
     """Run cmd inside a pseudo-terminal (util-linux `script`); -e passes cmd's exit code back.
-    step2 hangs after set_robot_mode when its stdin is a pipe (confirmed on the real robot 2026-12-16,
+    step2 hangs after set_robot_mode when its stdin is a pipe (seen on the real robot,
     cause inside the driver unknown); in a pty it runs normally."""
     return ['script', '-qec', shlex.join(cmd), '/dev/null']
 

@@ -1,7 +1,6 @@
-"""팀 M0609 관절 모델(URDF)을 읽는 오프라인 검사용 도구. ROS 노드 연결은 필요 없다.
+"""M0609 관절 모델(URDF)을 읽는 오프라인 검사용 도구. ROS 노드 연결은 필요 없다.
 
-2026-12-16 step3 test/robot_model.py에서 옮겼다. 원본은 저장소 경로로 URDF를 찾았지만, 여기서는 설치된
-dsr_description2 패키지의 share 폴더에서 같은 m0609.urdf를 찾는다(teamsod로 ws_dsr 환경을 불러와야 한다).
+설치된 dsr_description2 패키지의 share 폴더에서 m0609.urdf 를 찾는다 (ws_dsr 의 setup.bash 를 source 해야 한다).
 """
 import os
 import xml.etree.ElementTree as ET

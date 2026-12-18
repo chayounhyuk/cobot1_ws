@@ -9,7 +9,7 @@ def program(number, before, phase, tuned):
     name, turn, goals = phase
     if turn:
         return path.drl(before, turn, goals)
-    if name == "squeeze":   # 2026-12-18 cha: 사인파 도포는 movesx 한 줄 (예전엔 꼭짓점마다 movel)
+    if name == "squeeze":   # 사인파 도포는 movesx 한 줄
         return path.spline_drl(before, goals)
     lines = []
     for index, goal in enumerate(goals):

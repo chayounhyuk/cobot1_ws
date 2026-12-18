@@ -1,9 +1,9 @@
 """실물 시작 조건이 쓰는 RG2 서비스 탐색(discover)의 지연, 중복, 미준비를 오프라인에서 검증한다.
 
-ROS 2 팀 패키지가 준비된 환경에서 teamsod 후 저장소 루트에서 실행한다.
+ws_dsr·ws_cobot1 의 setup.bash 를 source 한 뒤 실행한다.
 cd ws_cobot1/src/step5_apply_sauce
 python3 -m pytest -q test/test_katsuobushi_connection.py
-가상 시계와 모의 서비스만 사용한다. 탐색 중에는 제어와 상태 요청을 보내지 않아야 한다.
+모의 시계와 모의 서비스만 사용한다. 탐색 중에는 제어와 상태 요청을 보내지 않아야 한다.
 """
 import json
 from types import SimpleNamespace
@@ -23,7 +23,7 @@ COMMAND = trial.progressive_width.SERVICE
 
 @pytest.fixture
 def rig(monkeypatch):
-    """실제 ROS 노드 대신 서비스 두 개와 가상 초 단위 시계를 준비한다."""
+    """실제 ROS 노드 대신 서비스 두 개와 모의 초 단위 시계를 준비한다."""
     node = Mock()
     command = Mock(srv_name=COMMAND)
     status = Mock(srv_name=STATUS)
@@ -40,7 +40,7 @@ def rig(monkeypatch):
     clock = SimpleNamespace(seconds=0.0)
 
     def advance(seconds):
-        """가상 시간만 지정된 초만큼 진행한다."""
+        """모의 시간만 지정된 초만큼 진행한다."""
         clock.seconds = round(clock.seconds + seconds, 8)
 
     monkeypatch.setattr(trial, "monotonic", lambda: clock.seconds)

@@ -19,7 +19,7 @@ def _line(pose, v=None, a=None):
 
 
 def _stages(stages):
-    """마지막 구간(찍기 직전 / 거치대 위로 다가가기)은 NEAR 속도 (2026-12-17 HMI: 이동 구간만 빠르게)."""
+    """마지막 구간(찍기 직전 / 거치대 위로 다가가기)은 NEAR 속도 (그 앞 이동 구간은 TRAVEL 속도)."""
     last = len(stages) - 1
     return "".join(_line(goal, *((_v(c.NEAR_V), _v(c.NEAR_A)) if i == last else ())) for i, (_, _, goal) in enumerate(stages))
 
@@ -108,7 +108,7 @@ tp_log("{tag}: pull force peak along skewer " + str(peak) + " N, max dF^2 " + st
 
 
 def holder_down(h, start_stages):
-    """거치대 위로 이동 → 보호 하강. 힘으로 멈추면 거기서 멈추고, PC 가 그 자리에서 그리퍼를 연다 (사용자 결정)."""
+    """거치대 위로 이동 → 보호 하강. 힘으로 멈추면 거기서 멈추고, PC 가 그 자리에서 그리퍼를 연다."""
     return ('tp_log("RETURN: to holder")\n' + _stages(start_stages)
             + 'tp_log("RETURN: guarded descent")\n'
             + _guarded(h.tip, c.HOLDER_V, c.HOLDER_FORCE)

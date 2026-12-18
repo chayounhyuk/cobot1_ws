@@ -1,4 +1,4 @@
-"""teamsod 후 pytest로 실행한다. 모의 서비스와 임시 폴더로 도착 검사 및 기록을 검증한다."""
+"""모의 서비스와 임시 폴더로 도착 검사 및 기록을 검증한다."""
 import json
 from types import SimpleNamespace
 from unittest.mock import Mock

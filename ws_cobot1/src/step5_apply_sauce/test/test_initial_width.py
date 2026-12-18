@@ -1,5 +1,5 @@
 """첫 개방 전후의 폭 판정과 중단 위치를 실물 연결 없이 검사한다.
-teamsod 후 패키지 루트에서 python3 -m pytest -q test/test_initial_width.py 실행.
+실행: 패키지 루트에서 python3 -m pytest -q test/test_initial_width.py
 기존 모의 장치를 사용한다. 빈 상태에서만 시작하고 개방 실패 시 진입하지 않아야 한다.
 """
 import pytest
@@ -9,7 +9,7 @@ from step5_apply_sauce import execution as run, grip_hands
 
 
 def cycle(robot, execute=False, change_tcp=False):
-    """합친 execution.cycle을 InitialHand 판정과 홈 복귀 뒤 재계산(예전 initial_width_trial 기본값)으로 부른다."""
+    """합친 execution.cycle을 InitialHand 판정과 홈 복귀 뒤 재계산으로 부른다."""
     return run.cycle(robot, execute, change_tcp, grip_hands.InitialHand, replan_after_home=True)
 
 

@@ -10,7 +10,6 @@ setup(
     ],
     install_requires=["setuptools"],
     maintainer="haji",
-    maintainer_email="fugfv130@naver.com",
     description="모든 step이 함께 쓰는 공통 기능(TCP, 운전 모드, 연결, RG2, 좌표 검사, DRL, 가상 시험)",
     license="Apache-2.0",
     extras_require={"test": ["pytest"]},

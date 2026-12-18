@@ -45,7 +45,7 @@ def plant_steps():
         steps.append(("move", f"+Y {config.PULL_OUT_MM:g} mm 거치대 쪽으로 들어가기", pick.lowered_pose(), v, a))
     steps.append(("move", f"Z +{config.LOWER_MM:g} mm 올리기", pick.shifted_pose(), v, a))
     steps.append(("move", f"X -{config.SHIFT_MM:g} mm 되돌아가기", pick.lifted_pose(), v, a))
-    if not config.RELEASE_ABOVE:  # 2026-12-17 HMI: 기본은 꽂지 않고 LIFT_MM 위에서 놓는다
+    if not config.RELEASE_ABOVE:  # 기본은 꽂지 않고 LIFT_MM 위에서 놓는다
         steps.append(("move", f"Z -{config.LIFT_MM:g} mm 내려 붓 꽂기", pick.grip_pose(), v, a))
     return steps
 

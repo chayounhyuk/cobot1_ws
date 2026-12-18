@@ -1,11 +1,11 @@
-"""고무 소스통용 통합 시험. RG2는 파지 감지와 폭을 판정에 쓰지 않고 정지 여부만 확인한다.
+"""소스·가쓰오부시 실물 실행 (고무 소스통용). RG2는 파지 감지와 폭을 판정에 쓰지 않고 정지 여부만 확인한다.
 
 목적: 고무통은 RG2 파지 감지가 켜지지 않고(실측 34.4 mm, 감지 False), 눌리며 버텨서
-      조임 목표 30 mm에 닿지 못한다(실측 31.5 mm). 이 두 검사 때문에 시험이 멈추므로
+      조임 목표 30 mm에 닿지 못한다(실측 31.5 mm). 이 두 검사 때문에 멈추지 않도록
       공정 순서(execution.cycle)는 그대로 두고 그리퍼 판정만 grip_hands.NoGripHand로 바꾼다.
       시작 자세가 홈이 아니면 이동 전에 예상 홈에서 전체 경로를 한 번만 검사하고,
       홈 도착 뒤에는 관절각·좌표만 확인한다(전체 경로 재계산 생략).
-실행 환경: 강의실 teamreal(도메인 31), 빈 RG2, RG2 제어·상태 서비스 각각 하나.
+실행 환경: Discovery Server 를 쓰는 도메인 30·31, 빈 RG2, RG2 제어·상태 서비스 각각 하나.
 실행 방법:
     python3 -m step5_apply_sauce.manual_tests.no_grip_trial          # 오프라인 경로 출력
     python3 -m step5_apply_sauce.manual_tests.no_grip_trial --check  # 상태와 경로 조회
@@ -21,9 +21,9 @@ from ..runner import main as run_main
 
 
 def main():
-    """NoGripHand 판정과 홈 복귀 뒤 재계산 생략(2026-12-16 실물 성공 설정)으로 실행한다."""
+    """NoGripHand 판정과 홈 복귀 뒤 재계산 생략으로 실행한다."""
     from robot_common.connection import run_safely
-    # 2026-12-18 cha: 팔 이동 명령을 보내기 전 실패(통신 등)면 종료 코드 3 → 연속 실행이 기다렸다가 다시 실행
+    # 팔 이동 명령을 보내기 전 실패(통신 등)면 종료 코드 3 → 연속 실행이 기다렸다가 다시 실행
     run_safely(lambda: run_main(NoGripHand, __doc__, replan_after_home=False))
 
 

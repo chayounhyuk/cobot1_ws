@@ -4,7 +4,7 @@
   <name>takoyaki_scenario</name>
   <version>0.0.0</version>
   <description>Run the takoyaki steps in sequence (gas on, brush oil, place, flip, pack)</description>
-  <maintainer email="dltn702600@gmail.com">cha</maintainer>
+  <maintainer email="maintainer@example.com">cha</maintainer>
   <license>MIT</license>
 
   <exec_depend>launch</exec_depend>

@@ -1,8 +1,8 @@
-"""(옛 이름 katsuobushi_real_trial) 실물 가쓰오부시 접근의 로봇 연결(Robot), 경로 계획(plan), DRL 생성(drl)과 그리퍼 대기 부품.
+"""실물 가쓰오부시 접근의 로봇 연결(Robot), 경로 계획(plan), DRL 생성(drl)과 그리퍼 대기 부품.
 
 planning.py, execution.py, handoff.py, runner.py가 불러 쓴다.
 GripperDA_v1과 빈 RG2에서 시작해 소스 후퇴점에서 65 mm로 열고 통에 접근하는 흐름을 담는다.
-직접 실행하는 명령은 없다(단독 실행 main, run, cycle은 정리하며 삭제). 실물 실행은 no_grip_trial을 쓴다.
+직접 실행하는 명령은 없다. 실물 실행은 no_grip_trial을 쓴다.
 """
 import math
 import os
@@ -15,7 +15,7 @@ from . import points as k
 from .motion import finish_plan
 from ..sauce import approach as linear_path
 from ..sauce import box_140_path
-from ..sauce import automatic_hand, controller, progressive_width, real_config, real_path
+from ..sauce import controller, progressive_width, real_config, real_path
 
 # 최근 실측 TCP 높이(mm)를 수평 접근의 기준으로 쓴다. 장애물 통과 보장값은 아니다.
 TRANSFER_Z = 313.10
@@ -38,10 +38,10 @@ KINEMATICS_TIMEOUT = 15.0
 class Robot(controller.SauceRobot):
     """기존 실물 서비스의 단일 제공자 검사와 시간 제한을 사용한다."""
 
-    kin_cache = None  # 2026-12-18 cha: 실물 실행에서 runner 가 KinematicsCache 를 넣는다 (테스트·가상은 None)
+    kin_cache = None  # 실물 실행에서 runner 가 KinematicsCache 를 넣는다 (테스트는 None)
 
     def call(self, service, path, **fields):
-        """기구학 계산은 저장된 답이 있으면 그것을 쓰고, 없으면 제어기에 묻는다 (2026-12-18 cha, kinematics_cache)."""
+        """기구학 계산은 저장된 답이 있으면 그것을 쓰고, 없으면 제어기에 묻는다 (kinematics_cache)."""
         cache = self.kin_cache
         if cache is None:
             return self.call_live(service, path, **fields)
@@ -58,8 +58,8 @@ class Robot(controller.SauceRobot):
         client = self.clients[path]
         if not client.wait_for_service(timeout_sec=5) or self.node.count_services(client.srv_name) != 1:
             raise SystemExit(f"{path} 서비스 미발견 또는 중복")
-        self.settle(path)  # 2026-12-18 cha: 처음 쓰는 서비스는 1초 쉬고 첫 요청 (Discovery Server 첫 응답 유실)
-        # 2026-12-18 cha: 기구학 계산은 읽기 전용이라 응답이 사라지면 다시 묻는다 (robot_common READ_TRIES 번)
+        self.settle(path)  # 처음 쓰는 서비스는 1초 쉬고 첫 요청 (Discovery Server 첫 응답 유실)
+        # 기구학 계산은 읽기 전용이라 응답이 사라지면 다시 묻는다 (robot_common READ_TRIES 번)
         future = wait_reply(self.node, client, service.Request(**fields), KINEMATICS_TIMEOUT, READ_TRIES)
         if future is None:
             raise SystemExit(f"{path} 응답 없음 · 조회 대기 한도 {KINEMATICS_TIMEOUT:g}초 × {READ_TRIES}번")
@@ -76,8 +76,8 @@ class Robot(controller.SauceRobot):
 def environment():
     """강의실 실물 도메인과 서버 설정을 모두 검사한다.
 
-    2026-12-16 (cha): 도메인 31 만 허용하던 것을 강의실 Discovery Server 를 쓰는 도메인 30·31 허용으로 바꿈.
-    로봇 랜선 PC 의 bringup 이 도메인 30 + 강의실 서버로 떠 있다. 서버 없는 도메인 30(teamsod 가상)은 계속 거부한다.
+    Discovery Server 를 쓰는 도메인 30·31 만 허용한다 (로봇 랜선 PC 의 bringup 이 도메인 30 + 강의실 서버로 떠 있다).
+    서버 없는 도메인 30 로컬 설정은 거부한다.
     """
     if os.getenv("ROS_DOMAIN_ID") not in ("30", "31") or not os.getenv("ROS_DISCOVERY_SERVER"):
         raise SystemExit("실물 전용 · 강의실 서버 설정(도메인 30 또는 31 + ROS_DISCOVERY_SERVER) 필요")
@@ -191,12 +191,12 @@ def plan(robot, pose, joints):
 
 
 def drl(kind, target, joints, points, fast=False):
-    """가상 속도를 가져오지 않고 실물 시험 설정으로 DRL 한 구간을 만든다."""
+    """실물 설정 속도로 DRL 한 구간을 만든다."""
     # 소스통의 직선 목표 속도와 가속도를 공유한다. 빈 그리퍼 접근에만 접근 회전 속도를 쓴다.
     if kind in ("travel", "approach_line"):
         return box_140_path.travel_drl([real_path.normalized(target)])
     if kind == "line" and points == "flip":
-        # 2026-12-18 cha: 통 세우기(되돌리기). TCP 위치는 유지하고 자세만 돌리는 movel 의 회전 속도·가속도를
+        # 통 세우기(되돌리기). TCP 위치는 유지하고 자세만 돌리는 movel 의 회전 속도·가속도를
         # 뒤집기(FLIP_V / FLIP_A)와 같게. 직선 속도·가속도는 다른 직선과 같다.
         values = ", ".join(f"{value:.6f}" for value in real_path.normalized(target))
         return (f"movel(posx({values}), v=[{box_140_path.box.LINE_V}, {real_config.FLIP_V}], "
@@ -216,63 +216,11 @@ def drl(kind, target, joints, points, fast=False):
         raise ValueError("실물 동작 종류 오류")
     speed = CYCLE_JOINT_V if kind == "joint" else real_config.TURN_V
     accel = real_config.TURN_A
-    if kind == "joint" and points == "flip":  # 통 뒤집기·되돌리기 J6 회전 (2026-12-17 HMI)
+    if kind == "joint" and points == "flip":  # 통 뒤집기·되돌리기 J6 회전
         speed, accel = real_config.FLIP_V, real_config.FLIP_A
     if kind == "spline":
         speed, accel = k.shake_limits(fast)
     return f"{command}, vel={speed}, acc={accel}, mod=DR_MV_MOD_ABS)"
-
-
-class ApproachHand(automatic_hand.AutomaticHand):
-    """후퇴점에 도착하기 전에는 빈 그리퍼의 초기 폭을 그대로 유지한다."""
-
-    def matches(self, status):
-        """첫 개방 전에는 정지·비파지와 초기 폭을 확인하고 이후에는 기존 검사를 쓴다."""
-        if self.target is not None:
-            return super().matches(status)
-        busy, grip, width = status
-        if busy or grip or width > real_config.SERVICE_OPEN_MM + real_config.WIDTH_TOL:
-            return False
-        if not hasattr(self, "initial_width"):
-            self.initial_width = width
-        return abs(width - self.initial_width) <= real_config.WIDTH_TOL
-
-
-class ManualHand:
-    """상태 서비스가 없는 장비에서 폭 명령과 작업자 확인을 분리한다."""
-
-    def __init__(self, robot):
-        """명령 서비스 연결만 검사한다. 시작 시 실제 파지 여부는 알 수 없다."""
-        self.robot = robot
-        self.holding = False
-        self.target = None
-        progressive_width.check_service(robot)
-
-    def check(self):
-        """다음 단계마다 명령 서비스 제공자가 하나인지 검사한다."""
-        if self.robot.node.count_services(progressive_width.SERVICE) != 1:
-            raise SystemExit("RG2 제어 서비스 미발견 또는 중복")
-
-    def wait(self, opening=False):
-        """그리퍼가 정지한 뒤 현장 확인을 받은 경우에만 다음 동작을 허용한다."""
-        if self.target is None:
-            message = "빈 그리퍼, 단독 제어, 힘 설정, 접근 경로와 65 mm 개방 공간을 확인한 경우"
-            word = "EMPTY"
-        elif opening:
-            message = "65 mm 개방 완료와 가쓰오부시 통 진입 공간을 확인한 경우"
-            word = "OPEN"
-        elif self.holding:
-            message = "통을 안정적으로 잡았고 상승·회전·도포가 가능한 경우"
-            word = "HOLD"
-        else:
-            message = "통이 받침에 서 있고 그리퍼가 완전히 열려 분리된 경우"
-            word = "FREE"
-        try:
-            answer = input(f"그리퍼 정지 후 {message}만 {word} 입력 > ")
-        except EOFError:
-            raise SystemExit("현장 확인 입력 종료 · 후속 명령 취소") from None
-        if answer.strip() != word:
-            raise SystemExit("현장 확인 취소 · 현재 그리퍼 명령 유지, 후속 명령 없음")
 
 
 def change_grip(hand, holding, expected):

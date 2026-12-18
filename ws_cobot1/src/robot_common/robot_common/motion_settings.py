@@ -1,4 +1,4 @@
-"""경로 검사 간격, 관절 한계 여유와 기본 속도. 2026-12-16 step3 common/settings.py에서 같은 값으로 옮겼다.
+"""경로 검사 간격, 관절 한계 여유와 기본 속도 (step3 common/settings.py 와 같은 값).
 
 각 공정의 교시점과 공정별 속도는 각 step의 config.py에 둔다.
 """

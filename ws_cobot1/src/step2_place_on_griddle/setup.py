@@ -18,7 +18,6 @@ setup(
     install_requires=['setuptools'],
     zip_safe=True,
     maintainer='cha',
-    maintainer_email='dltn702600@gmail.com',
     description='Takoyaki pick and place with RG2 gripper (Doosan M0609)',
     license='MIT',
     entry_points={

@@ -145,7 +145,7 @@ class SkewerLost(RuntimeError):
 def trial(robot, cells=c.ORDER, *, step=False, use_cache=False, grip_check=False):
     """TCP 준비 후 칸들을 차례로 실행한다. 한 칸이라도 실패하면 그 자리에서 멈춘다.
 
-    grip_check (2026-12-17 HMI): 칸마다 끝난 뒤 RG2 잡음 신호를 본다. 떨어뜨렸으면 그리퍼를 열고 HMI 팝업 답을 기다린 뒤
+    grip_check: 칸마다 끝난 뒤 RG2 잡음 신호를 본다. 떨어뜨렸으면 그리퍼를 열고 HMI 팝업 답을 기다린 뒤
     SkewerLost(이 칸부터) 를 올려 송곳 집기부터 다시 하게 한다.
     """
     roll.prepare_tcp(robot, True)

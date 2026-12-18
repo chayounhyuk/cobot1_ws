@@ -22,7 +22,7 @@ from step3_flip_with_awl.common.geometry import rotation, tool_z_axis
 from step3_flip_with_awl.manual_tests import roll_trial
 from step3_flip_with_awl.pick import runner as pick_runner
 
-SKEWER_MM = 337.5  # 펜던트 Skewer TCP Z (2026-12-16 송곳 교체, 예전 354.72)
+SKEWER_MM = 337.5  # 펜던트 Skewer TCP Z
 PICK_END_J = [38.4, 3.5, 62.3, -0.1, 115.7, 38.7]  # 송곳 집기 후 상승 끝 관절각 (모델 계산)
 FRAMES = model()
 
@@ -110,7 +110,7 @@ def test_exit_stages():
         assert end == pytest.approx(ends[0])
     assert [s for s, _, _ in exit_stages(p, p.start[2])] == ["회전 후 하강", "후퇴", "안전 높이"]
     assert [s for s, _, _ in exit_stages(p, p.bottom[2])][:2] == ["회전 후 하강", "보호 하강"]
-    # 100 mm 올려서 회전하고, 찌른 높이 +20 mm 까지 내린 뒤 찌른 높이까지 보호 하강 (2026-12-16 힘 감지 → 좌표).
+    # 90 mm 올려서 회전하고, 찌른 높이 +20 mm 까지 내린 뒤 찌른 높이 −3 mm 까지 보호 하강.
     assert p.bottom[2] == pytest.approx(p.hold[2] - 3) and c.MAX_DROP == 3
     assert c.INSERT_MM == 10 and c.BACK_MM == 8 and c.RETRACT_MM == 25 and c.CONTACT_FORCE == 6
     assert p.lift[2] == pytest.approx(p.hold[2] + 90)
@@ -122,12 +122,13 @@ def test_drl_force_descent():
     p = c.plan("T1-2")
     code = build(p, [1, 2, 3, 4, 5, 6])
     lines = code.splitlines()
-    mid = "movej(posj(-10.000, 20.000, 26.000, 0.000, 134.000, -10.000), v=40, a=40)"
+    speed = f"v={c.JOINT_V}, a={c.JOINT_A}"
+    mid = f"movej(posj(-10.000, 20.000, 26.000, 0.000, 134.000, -10.000), {speed})"
     assert lines[1] == mid and lines[-2] == mid
-    assert "movej(posj(1.000, 2.000, 3.000, 4.000, 5.000, 6.000), v=40, a=40)" in lines
+    assert f"movej(posj(1.000, 2.000, 3.000, 4.000, 5.000, 6.000), {speed})" in lines
     assert "movej(posj(0, 0, 0, 0, 0, 180), v=50, a=10, mod=DR_MV_MOD_REL)" in lines
     # 접촉점 → 삽입 → 2 mm 되돌아 나옴 → 상승 → 회전 순서
-    # 접촉점까지는 공이 없어 2배 속도, 공을 꽂은 뒤는 실물로 맞춘 속도 그대로 (2026-12-16)
+    # 접촉점까지는 공이 없어 2배 속도, 공을 꽂은 뒤는 실물로 맞춘 속도
     order = [f"movel(posx({', '.join(f'{v:.3f}' for v in p.target)}), v=50, a=20, ref=DR_BASE)"]
     order += [f"movel(posx({', '.join(f'{v:.3f}' for v in pose)}), v=25, a=10, ref=DR_BASE)"
               for pose in (p.insert, p.hold, p.lift)]
@@ -161,7 +162,7 @@ def test_model_preflight(model_results):
     assert [r.plan.name for r in model_results] == list(c.ORDER)
     assert [r.space for r in model_results] == [2, 2, 5, 5]
     for r in model_results:
-        assert r.mid_pose[2] == pytest.approx(318, abs=5)  # 경유 자세 송곳 끝 높이 (송곳 337.5 mm, 예전 354.72 은 300)
+        assert r.mid_pose[2] == pytest.approx(318, abs=5)  # 경유 자세 송곳 끝 높이 (송곳 337.5 mm)
         assert abs(r.approach_j[0] - r.plan.ref_j[0]) < 5
         # J6 은 칸 하나 동안 |J6| 최댓값이 가장 작은 360도 표현
         assert abs(math.remainder(r.approach_j[5] - r.plan.ref_j[5], 360)) < 30
@@ -271,10 +272,10 @@ def test_trial(monkeypatch, case):
 
 @pytest.mark.parametrize("case", ["roll", "pick", "connection"])
 def test_wait_limit(monkeypatch, case):
-    """모의 시간으로 300초 후 굴리기 완료, PICK 기본 제한과 통신 오류 시 중단을 확인한다."""
+    """모의 시간으로 700초 후 굴리기 완료, PICK 기본 제한(600초) 초과와 통신 오류 시 중단을 확인한다."""
     robot = Mock()
     clock = Mock()
-    clock.monotonic.side_effect = [0, 1, 300, 301]
+    clock.monotonic.side_effect = [0, 1, 700, 701]
     goal = [400.0, -64.0, 300.0, 0.0, 180.0, 0.0]
     monkeypatch.setattr(pick_runner, "time", clock)
     monkeypatch.setattr(pick_runner, "read_pose", Mock(return_value=(list(c.MID_J), goal)))

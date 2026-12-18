@@ -1,5 +1,5 @@
 """고무통 시험에서 RG2 파지 감지와 폭 없이 정지 여부만으로 판정하는지 실물 연결 없이 검사한다.
-teamsod 후 패키지 루트에서 python3 -m pytest -q test/test_no_grip.py 실행.
+실행: 패키지 루트에서 python3 -m pytest -q test/test_no_grip.py
 test_integration의 모의 장치를 사용한다. 센서가 항상 파지 미감지(False)이고 폭이 목표와
 달라도 두 공정이 끝까지 진행되고, 그리퍼가 계속 동작 중이면 멈춰야 한다.
 """

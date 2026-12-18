@@ -1,7 +1,5 @@
 """실물 로봇 통신: ROS 노드 연결, 서비스 호출, 상태 조회, DRL 전송과 종료 대기. 경로 계산은 하지 않는다.
 
-2026-12-16 step3 pick/runner.py의 PickRobot에서 꼬치 집기 전용 부분(TCP 자동 변경, 집기 확인 입력)을 빼고 옮겼다.
-connect·disconnect·current_pose·current_joints·wait_program은 step1 brush_oil/robot_link.py에서 옮겼다.
 ROS 관련 import는 함수 안에서 한다. 그래서 이 파일을 불러오는 것만으로는 ROS에 연결하거나 로봇을 움직이지 않는다.
 """
 import time
@@ -31,7 +29,7 @@ def check_result(joints, pose, target):
     print("최종 목표 XYZ 도달. 실제 파지 여부는 직접 확인하세요.")
 
 
-# 읽기 전용 조회 (몇 번을 다시 물어도 로봇이 움직이지 않는 요청). 응답이 사라지면 다시 보낸다 (2026-12-18 cha).
+# 읽기 전용 조회 (몇 번을 다시 물어도 로봇이 움직이지 않는 요청). 응답이 사라지면 다시 보낸다.
 # 동작 시작(drl/drl_start), 모드·TCP·속도 설정, 그리퍼 명령, 이동 명령은 두 번 실행될 수 있어 다시 보내지 않는다.
 READ_ONLY = frozenset({
     "system/get_robot_system", "system/get_robot_state", "system/get_robot_mode", "system/get_last_alarm",
@@ -40,7 +38,7 @@ READ_ONLY = frozenset({
     "tcp/get_current_tcp", "tool/get_current_tool", "motion/fkin", "motion/ikin",
 })
 READ_TRIES = 3  # 읽기 전용 조회는 5초씩 최대 3번
-# 2026-12-18 cha: DRL 실행 중 조회 간격(초, 예전 0.1). 소스 조이기 추적도 이 간격으로 위치를 읽는다
+# DRL 실행 중 조회 간격(초). 소스 조이기 추적도 이 간격으로 위치를 읽는다
 # (70% 사인파에서 0.2초에 폭 변화 약 0.3 mm, 한 번에 1 mm 넘게 바뀌면 중단하는 기준보다 충분히 작음).
 POLL_SEC = 0.2
 DRL_END_SETTLE = 0.5  # DRL 이 끝난 것을 확인한 뒤 다음 조회 전에 쉬는 시간(초)
@@ -74,10 +72,9 @@ class RobotLink:
         self.settled = set()
 
     def settle(self, path):
-        """처음 쓰는 서비스는 보일 때까지 기다린 뒤 1초 쉬고 첫 요청을 보낸다 (2026-12-18 cha).
+        """처음 쓰는 서비스는 보일 때까지 기다린 뒤 1초 쉬고 첫 요청을 보낸다.
 
-        Discovery Server 환경에서는 서비스가 보인 직후 보낸 첫 요청의 응답이 사라질 수 있다
-        (2026-12-18 실물: 붓 시작 get_robot_system 응답 없음 → 공정 중단). step2·3·4·6 과 같은 방법.
+        Discovery Server 환경에서는 서비스가 보인 직후 보낸 첫 요청의 응답이 사라질 수 있다. step2·3·4·6 과 같은 방법.
         클라이언트를 누가 만들었든(하위 클래스, rg2.py 등) 경로마다 한 번만 쉰다.
         """
         if path in self.settled:
@@ -131,7 +128,7 @@ class RobotLink:
         for _ in range(20):
             if self.get_mode() == mode:
                 return
-            time.sleep(0.25)  # 2026-12-18 cha: 0.1 → 0.25
+            time.sleep(0.25)
         raise SystemExit(f"운전 모드 {mode} 전환 미확인. 이동 없이 종료합니다.")
 
     def check_controller(self):
@@ -145,12 +142,12 @@ class RobotLink:
     def start(self, code):
         """실물 컨트롤러에 DRL 문자열 code를 한 번만 전송한다. 로봇이 움직인다."""
         global MOTION_SENT
-        MOTION_SENT = True   # 2026-12-18 cha: 응답이 없어도 이미 움직였을 수 있으므로 보내기 전에 표시
+        MOTION_SENT = True   # 응답이 없어도 이미 움직였을 수 있으므로 보내기 전에 표시
         # robot_system=0은 실제 로봇을 뜻한다.
         self.call(self.srv.DrlStart, "drl/drl_start", robot_system=0, code=code)
         print("시작 요청 승인. 컨트롤러 독립 실행 중")
 
-    def wait_for_finish(self, target, recorder, *, timeout_sec=600):  # HMI STOP 이 길어도 실패로 끝나지 않게 120 → 600 (2026-12-17 HMI)
+    def wait_for_finish(self, target, recorder, *, timeout_sec=600):  # HMI STOP 으로 오래 멈춰도 실패로 끝나지 않게 넉넉히
         """실행과 정지 후 목표(check_result)를 확인한다. timeout_sec(초)가 None이면 전체 대기만 무제한이며 통신은 재시도하지 않는다.
 
         recorder: 기다리는 동안 collect(초)를 부를 객체(없으면 None). 정지 감지 시각을 recorder.end에 남긴다.
@@ -171,7 +168,7 @@ class RobotLink:
                 if recorder:
                     recorder.end = time.monotonic()
                 print(f"시작 승인부터 정지 감지까지 약 {elapsed:.1f}초")
-                time.sleep(DRL_END_SETTLE)  # 2026-12-18 cha: 프로그램이 끝나는 순간 드라이버가 바쁘다. 잠깐 쉬고 위치를 읽는다
+                time.sleep(DRL_END_SETTLE)  # 프로그램이 끝나는 순간 드라이버가 바쁘다. 잠깐 쉬고 위치를 읽는다
                 joints, pose = read_pose(self.call)
                 if not playing:
                     raise SystemExit("실행 상태를 확인하지 못했습니다. DRL 시작 오류 가능")
@@ -234,7 +231,7 @@ def wait_program(robot):
             if not playing:
                 raise SystemExit("실행 상태를 확인하지 못했습니다. DRL 시작 오류일 수 있습니다.")
             print(f"  프로그램 종료 · 약 {elapsed:.1f}초")
-            time.sleep(DRL_END_SETTLE)  # 2026-12-18 cha: 끝난 직후 바로 다음 조회를 몰아 보내지 않는다
+            time.sleep(DRL_END_SETTLE)  # 끝난 직후 바로 다음 조회를 몰아 보내지 않는다
             return
         if state == 2:
             print("  일시정지 상태입니다. 펜던트를 확인하세요.")
@@ -243,7 +240,7 @@ def wait_program(robot):
         time.sleep(0.5)
 
 
-# 2026-12-18 cha: 이 프로세스가 팔을 움직이는 DRL 을 한 번이라도 보냈는지. 안 보낸 채 실패했으면 종료 코드 3 으로
+# 이 프로세스가 팔을 움직이는 DRL 을 한 번이라도 보냈는지. 안 보낸 채 실패했으면 종료 코드 3 으로
 # 알려, 연속 실행(launch)이 드라이버 응답을 기다렸다가 그 단계를 처음부터 다시 실행하게 한다 (다시 해도 안전).
 MOTION_SENT = False
 SAFE_RETRY_EXIT = 3

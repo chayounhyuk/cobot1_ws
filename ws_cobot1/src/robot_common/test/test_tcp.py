@@ -1,5 +1,5 @@
 """TCP와 모드 변경을 모의하고 잘못된 상태에서 후속 요청이 없는지 확인한다.
-팀 ROS 2 환경에서 teamsod 후 저장소 루트에서 실행한다.
+ws_dsr·ws_cobot1 의 setup.bash 를 source 한 뒤 실행한다.
 cd ws_cobot1/src/robot_common
 python3 -m pytest -q test/test_tcp.py
 실제 노드나 장비 없이 조회 전용, 성공 순서, 오류 차단 테스트가 통과해야 한다.

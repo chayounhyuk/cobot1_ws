@@ -15,7 +15,6 @@ setup(
     install_requires=['setuptools'],
     zip_safe=True,
     maintainer='cha',
-    maintainer_email='dltn702600@gmail.com',
     description='Turn the gas burner on and off (Doosan M0609 + RG2)',
     license='MIT',
     entry_points={

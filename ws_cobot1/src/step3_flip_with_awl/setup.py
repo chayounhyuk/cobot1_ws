@@ -14,7 +14,6 @@ setup(
     install_requires=['setuptools'],
     zip_safe=True,
     maintainer='haji',
-    maintainer_email='fugfv130@naver.com',
     description='송곳 집기와 타코야끼 뒤집기 시험',
     license='Apache-2.0',
     extras_require={

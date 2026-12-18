@@ -142,7 +142,7 @@ class PickRobot:
         for _ in range(20):
             if self.get_mode() == mode:
                 return
-            time.sleep(0.25)  # 2026-12-18 cha: 0.1 → 0.25
+            time.sleep(0.25)
         raise SystemExit(f"운전 모드 {mode} 전환 미확인. 이동 없이 종료합니다.")
 
     def active_tool(self):
@@ -226,7 +226,7 @@ class PickRobot:
     def start(self, code):
         """실물 컨트롤러에 DRL을 한 번만 전송한다."""
         global MOTION_SENT
-        MOTION_SENT = True   # 2026-12-18 cha: 응답이 없어도 이미 움직였을 수 있으므로 보내기 전에 표시
+        MOTION_SENT = True   # 응답이 없어도 이미 움직였을 수 있으므로 보내기 전에 표시
         # robot_system=0은 실제 로봇을 뜻한다.
         self.call(self.srv.DrlStart, "drl/drl_start", robot_system=0, code=code)
         print("시작 요청 승인. 컨트롤러 독립 실행 중")
@@ -236,12 +236,12 @@ class PickRobot:
         from onrobot_rg_msgs.srv import SetCommand
         self.call(SetCommand, GRIPPER_SERVICE, command=command)
 
-    def wait_for_finish(self, target, recorder, *, timeout_sec=600):  # HMI STOP 이 길어도 실패로 끝나지 않게 120 → 600 (2026-12-17 HMI)
+    def wait_for_finish(self, target, recorder, *, timeout_sec=600):  # HMI STOP 으로 오래 멈춰도 실패로 끝나지 않게 넉넉히
         """실행과 정지 후 목표를 확인한다. timeout_sec(초)가 None이면 전체 대기만 무제한이며 통신은 재시도하지 않는다."""
         joints, pose = self.wait_stopped(recorder, timeout_sec=timeout_sec)
         check_result(joints, pose, target)
 
-    def wait_stopped(self, recorder, *, timeout_sec=600):  # HMI STOP 이 길어도 실패로 끝나지 않게 120 → 600 (2026-12-17 HMI)
+    def wait_stopped(self, recorder, *, timeout_sec=600):  # HMI STOP 으로 오래 멈춰도 실패로 끝나지 않게 넉넉히
         """DRL 이 실행된 뒤 정지할 때까지 기다리고 관절각과 좌표를 돌려준다."""
         # 시작 직후에는 이전 STOP이 보일 수 있어 PLAY가 나타날 시간을 준다.
         begin = time.monotonic()
@@ -259,7 +259,7 @@ class PickRobot:
                 if recorder:
                     recorder.end = time.monotonic()
                 print(f"시작 승인부터 정지 감지까지 약 {elapsed:.1f}초")
-                time.sleep(DRL_END_SETTLE)  # 2026-12-18 cha: 프로그램이 끝나는 순간 드라이버가 바쁘다. 잠깐 쉬고 위치를 읽는다
+                time.sleep(DRL_END_SETTLE)  # 프로그램이 끝나는 순간 드라이버가 바쁘다. 잠깐 쉬고 위치를 읽는다
                 joints, pose = read_pose(self.call)
                 if not playing:
                     raise SystemExit("실행 상태를 확인하지 못했습니다. DRL 시작 오류 가능")
@@ -272,8 +272,8 @@ class PickRobot:
                 time.sleep(0.5)
 
 
-POLL_SEC = 0.3        # 2026-12-18 cha: DRL 실행 중 조회 간격 (예전 0.1). 드라이버는 요청을 한 줄로 처리해서 몰리면 밀린다
-DRL_END_SETTLE = 0.5  # 2026-12-18 cha: DRL 이 끝난 것을 확인한 뒤 다음 조회 전에 쉬는 시간(초)
+POLL_SEC = 0.3        # DRL 실행 중 조회 간격(초). 드라이버는 요청을 한 줄로 처리해서 몰리면 밀린다
+DRL_END_SETTLE = 0.5  # DRL 이 끝난 것을 확인한 뒤 다음 조회 전에 쉬는 시간(초)
 
 
 def at_pose(pose, goal):
@@ -304,7 +304,7 @@ def close_gripper(robot):
 def run_steps(robot, steps, target, recorder):
     """DRL 과 그리퍼 명령을 차례로 실행한다. 각 DRL 이 끝나면 정지 위치를 확인하고 틀리면 다음 단계를 막는다.
 
-    2026-12-17 HMI: 닫은 직후와 상승 뒤 RG2 잡음 신호를 본다. 못 잡았으면 열고 상승 거리의 절반만 수직으로 빠져
+    잡기 확인: 닫은 직후와 상승 뒤 RG2 잡음 신호를 본다. 못 잡았으면 열고 상승 거리의 절반만 수직으로 빠져
     HMI 팝업 답을 기다린 뒤, 홈에 가지 않고 그 자리에서 수직으로 다시 내려가 잡는다 (상승 뒤 떨어뜨렸으면 그 높이에서).
     [공정 중단] → GripAbort.
     """
@@ -435,7 +435,7 @@ def submit(code, tcp, lift_mm=DEFAULT_LIFT_MM, tcp_only=False):
         route, _ = robot.confirm_execution(target, require_go=False)
         if route is None:
             return
-        # 문자열 하나면 예전처럼 DRL 한 번, 목록이면 Modbus 그리퍼 단계 실행.
+        # 문자열 하나면 DRL 한 번, 목록이면 Modbus 그리퍼 단계 실행.
         steps = [Step("drl", code, None)] if isinstance(code, str) else code
         run_steps(robot, steps, target, None)
         # 송곳을 쥐었으므로 TCP 를 송곳 끝(Skewer), Tool 을 Skewer_Weight 로 바꾼다 (수동 → 설정 → 자동).
@@ -447,7 +447,7 @@ def submit(code, tcp, lift_mm=DEFAULT_LIFT_MM, tcp_only=False):
             rclpy.shutdown()
 
 
-# 2026-12-18 cha: 이 프로세스가 팔을 움직이는 DRL 을 한 번이라도 보냈는지. 안 보낸 채 실패했으면 종료 코드 3 으로
+# 이 프로세스가 팔을 움직이는 DRL 을 한 번이라도 보냈는지. 안 보낸 채 실패했으면 종료 코드 3 으로
 # 알려, 연속 실행(launch)이 드라이버 응답을 기다렸다가 그 단계를 처음부터 다시 실행하게 한다 (다시 해도 안전).
 MOTION_SENT = False
 SAFE_RETRY_EXIT = 3

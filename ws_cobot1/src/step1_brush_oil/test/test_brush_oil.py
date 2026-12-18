@@ -1,12 +1,11 @@
-"""붓 공정 정리본(brush_oil 패키지)을 오프라인으로 검증한다.
+"""붓 공정(brush_oil 패키지)을 오프라인으로 검증한다.
 
 목적:
-  1) 정리본이 2026-12-16 실물에서 성공한 기존 코드(brush_cycle 등, 지금은 verified_snapshot.json)와
-     로봇에 보내는 DRL·그리퍼 명령이 글자 하나까지 같은지
+  1) 로봇에 보내는 DRL·그리퍼 명령이 실물 검증 때의 기준값(test/verified_snapshot.json)과 글자 하나까지 같은지
   2) 경로 규칙(빼내기 순서, 반납이 정반대, J6 흔들기 각도, 붓 수직)이 그대로인지
   3) 그리퍼(멈춤 대기, 열기 재전송, 힘 맞추기)와 실행 순서(GO 한 번)가 그대로인지
 실행 환경: 오프라인. ROS 노드나 로봇에 연결하지 않는다(가짜 로봇·가짜 그리퍼 사용).
-준비 조건: teamsod로 팀 환경을 불러온다.
+준비 조건: ws_dsr·ws_cobot1 의 setup.bash 를 source 한다.
 실행 방법: 패키지 루트(ws_cobot1/src/step1_brush_oil)에서
     python3 -m pytest -q test/test_brush_oil.py
 기대 결과: 모든 검사 통과.
@@ -22,9 +21,8 @@ from robot_common import config as common_config, gripper as common_gripper, rg2
 from step1_brush_oil.brush_oil import config, cycle, frames, gripper, paint, pick, put_back, robot_link, stages
 
 
-# ── 1. 기존(실물 성공) 코드와 같은지 ─────────────────────────────
-# 기존 코드(brush_cycle·brush_pick·brush_paint·brush_return)는 2026-12-17 삭제하고, 그 코드가 만든 값을
-# test/verified_snapshot.json 에 저장해 두었다 (삭제 직전에 이 테스트들이 기존 코드와 직접 비교해 통과한 상태에서 저장).
+# ── 1. 실물 검증 기준값과 같은지 ─────────────────────────────────
+# test/verified_snapshot.json: 실물에서 검증한 붓 공정 코드가 만든 단계·DRL·설정값.
 SNAPSHOT = json.load(open(os.path.join(os.path.dirname(__file__), "verified_snapshot.json"), encoding="utf-8"))
 
 
@@ -37,9 +35,9 @@ def plain(value):
     return value
 
 
-# 2026-12-17 HMI: 이동만 하는 구간 속도를 1.5배로 올렸다. 실물 성공본과 비교할 때만 예전 값으로 맞춘다.
+# 기준값을 만든 뒤 이동 구간 속도·칠 순서·반납 방식을 바꿨다. 기준값과 비교할 때만 그때 값으로 맞춘다.
 OLD_TRAVEL = dict(TRAVEL_V=100.0, TRAVEL_ROT_V=40.0, AIR_V=30.0, START_JOINT_V=30.0, NEAR_MM=0.0,  # NEAR_MM 0 = 한 번에 진입
-                  CELL_ORDER=("①(5번)", "②", "③", "④"), BALLS=4, RELEASE_ABOVE=False)  # 예전: 꽂고 놓기  # 예전 칠 순서 C D B A, 4칸
+                  CELL_ORDER=("①(5번)", "②", "③", "④"), BALLS=4, RELEASE_ABOVE=False)  # 꽂고 놓기, 칠 순서 C D B A, 4칸
 
 
 def use_old_travel(monkeypatch):
@@ -48,9 +46,9 @@ def use_old_travel(monkeypatch):
 
 
 def test_stages_are_identical_to_verified_code(monkeypatch):
-    """전체 속도 비율만 빼면 단계 이름, 동작 순서, DRL 문자열, 끝 목표, TCP, 그리퍼 폭·힘이 기존 brush_cycle과 같은지 확인한다.
+    """전체 속도 비율만 빼면 단계 이름, 동작 순서, DRL 문자열, 끝 목표, TCP, 그리퍼 폭·힘이 기준값과 같은지 확인한다.
 
-    정리본은 2026-12-16 속도를 50%로 올렸고 기존(실물 성공본)은 30%다. 비교할 때만 기존 비율로 맞춘다.
+    지금은 전체 속도 50%, 기준값은 30%라 비교할 때만 기준값 비율로 맞춘다.
     """
     monkeypatch.setattr(config, "SPEED_PERCENT", SNAPSHOT["speed_percent"])
     use_old_travel(monkeypatch)
@@ -58,7 +56,7 @@ def test_stages_are_identical_to_verified_code(monkeypatch):
 
 
 def test_speed_is_50_percent_in_every_program():
-    """정리본의 모든 DRL 프로그램이 전체 속도 50%로 시작하는지 확인한다(2026-12-16 사용자 지정)."""
+    """모든 DRL 프로그램이 전체 속도 50%로 시작하는지 확인한다."""
     for _, actions in stages.stages():
         for action in actions:
             if action[0] == "drl":
@@ -66,7 +64,7 @@ def test_speed_is_50_percent_in_every_program():
 
 
 def test_settings_are_identical_to_verified_code():
-    """옮겨 적은 설정값이 기존 설정 파일들의 값과 같은지 확인한다(값을 바꾸지 않았는지)."""
+    """설정값이 검증 기준값과 같은지 확인한다."""
     old = SNAPSHOT["settings"]
     new = {
         "BRUSH_TCP_OFFSET": config.BRUSH_TCP_OFFSET, "GRIP_TCP_OFFSET": config.GRIP_TCP_OFFSET,
@@ -80,24 +78,6 @@ def test_settings_are_identical_to_verified_code():
     }
     for name, value in new.items():
         assert plain(value) == old[name], name
-
-
-def test_virtual_moves_match_verified_virtual_trial(monkeypatch):
-    """가상 재생 목표·속도가 기존 가상 시험과 같은지 확인한다. 첫 단계 이름과 새로 넣은 힘 단계만 다르다."""
-    use_old_travel(monkeypatch)
-    from step1_brush_oil.manual_tests import brush_oil_virtual_trial as new_trial
-
-    old = SNAPSHOT["virtual_moves"]
-    new = []
-    for move in new_trial.virtual_moves():
-        if move[0] != "force":
-            new.append(plain(move))
-    assert len(new) == len(old)
-    for index in range(len(old)):
-        if index == 0:
-            assert new[0][2:] == old[0][2:]  # 이름만 "관절 이동"으로 다르다
-        else:
-            assert new[index] == old[index]
 
 
 # ── 2. 경로 규칙 ────────────────────────────────────────────────
@@ -121,7 +101,7 @@ def test_put_back_is_exact_reverse_of_pull_out():
     for step in put_back.plant_steps():
         if step[0] == "move":
             goals.append(step[2])
-    # 2026-12-17 HMI: 마지막 꽂기(파지점으로 Z -10)는 빼고 lifted 에서 놓는다
+    # 마지막 꽂기(파지점으로 Z -10)는 빼고 lifted 에서 놓는다
     assert goals[-3:] == [pick.lowered_pose(), pick.shifted_pose(), pick.lifted_pose()]
     assert put_back.leave_steps()[-1][2] == list(config.HOME_POSE)
 
@@ -142,7 +122,7 @@ def test_swing_is_5_degrees_and_last_hole_3():
         if step[0] == "j6":
             labels.append(step[1])
     assert len(labels) == 4 * 3
-    # 2026-12-17 HMI: 칠 순서 A(④)→B(③)→C(①)→D(②), A 칸만 ±3도
+    # 칠 순서 A(④)→B(③)→C(①)→D(②), A 칸만 ±3도
     assert labels[0] == "2판 ④ · J6 +3도"
     assert labels[1] == "2판 ④ · J6 -3도"
     assert labels[6] == "2판 ①(5번) · J6 +5도"
@@ -173,7 +153,7 @@ def test_first_program_is_joint_move_from_current_pose():
         'set_tool("Tool Weight")',
         'set_tcp("GripperDA_v1")',
         "movejx(posx(300.690000, 494.880000, 243.170000, 93.900000, 90.280000, 91.070000), "
-        "v=45.0, a=60.0, ref=DR_BASE, sol=2)",  # 2026-12-17 HMI START_JOINT_V 30 → 45
+        "v=45.0, a=60.0, ref=DR_BASE, sol=2)",  # START_JOINT_V 45
     ]
 
 
@@ -434,7 +414,7 @@ def painted(monkeypatch, balls):
 
 
 def test_paints_ordered_count_in_step2_order(monkeypatch):
-    """2026-12-17 HMI: 주문 개수만큼 step2 놓는 순서 A(④)→B(③)→C(①)→D(②)로 칠한다."""
+    """주문 개수만큼 step2 놓는 순서 A(④)→B(③)→C(①)→D(②)로 칠한다."""
     assert painted(monkeypatch, 1)[0] == ["④"]
     assert painted(monkeypatch, 2)[0] == ["④", "③"]
     assert painted(monkeypatch, 3)[0] == ["④", "③", "①(5번)"]
@@ -450,7 +430,7 @@ def test_a_cell_swings_3_degrees(monkeypatch):
 
 
 def test_brush_released_10mm_above_without_planting():
-    """2026-12-17 HMI: 반납은 X -20 뒤 그 높이(파지점 + 10 mm)에서 그리퍼를 열고, 같은 높이로 빠져나온다."""
+    """반납은 X -20 뒤 그 높이(파지점 + 10 mm)에서 그리퍼를 열고, 같은 높이로 빠져나온다."""
     from step1_brush_oil.brush_oil import pick, put_back
     plant = put_back.plant_steps()
     assert plant[-1][2] == pick.lifted_pose()

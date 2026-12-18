@@ -1,21 +1,19 @@
-"""robot_common에 새로 모은 공통 모듈(2026-12-16)을 로봇 없이 검증한다.
+"""robot_common 공통 모듈을 로봇 없이 검증한다.
 
-목적: 옮긴 값이 원본(step3·step5·step1)과 같은지, 그리퍼 열기·잡기·힘, DRL 문장, 환경 검사, 가상 계산이 그대로 동작하는지 확인한다.
+목적: 공용 값이 각 step 에서 쓰는 값과 같은지, 그리퍼 열기·잡기·힘, DRL 문장, 환경 검사가 그대로 동작하는지 확인한다.
 실행 환경: 오프라인. ROS 노드나 로봇에 연결하지 않는다(가짜 객체 사용).
-준비 조건: teamsod로 팀 환경을 불러온다.
+준비 조건: ws_dsr·ws_cobot1 의 setup.bash 를 source 한다.
 실행 방법 (ws_cobot1/src/robot_common에서): python3 -m pytest -q test
 기대 결과: 모든 검사 통과.
 """
 import importlib
-import math
 
 import pytest
 
-from robot_common import (checks, config, connection, geometry, gripper, motion_settings, poses, rg2,
-                          virtual, virtual_motion)
+from robot_common import checks, config, connection, geometry, gripper, motion_settings, poses, rg2
 
 
-# ── 1. 값 고정 (원본과 같은 숫자) ───────────────────────────────
+# ── 1. 값 고정 (각 step 과 같은 숫자) ───────────────────────────────
 def test_values_match_originals():
     """홈 자세, 경로 검사 설정, RG2 서비스와 그리퍼 기준이 옮기기 전 값과 같다."""
     assert poses.HOME == [0, 0, 90, 0, 90, 0]
@@ -27,12 +25,11 @@ def test_values_match_originals():
     assert config.RG2_COMMAND_SERVICE == "/onrobot/sendCommand"
     assert (config.RG2_STATUS_SERVICE, config.RG2_UNIT) == ("/dsr01/rg2/status", 65)
     assert (config.OPEN_TOL_MM, config.OPEN_RESEND_COUNT, config.FORCE_DOWN_COUNT) == (2.0, 2, 16)
-    assert (virtual.JOINT_SPEED, virtual.JOINT_ACCEL) == (25.0, 30.0)
 
 
 def test_import_moves_nothing():
     """모듈을 불러오기만 해서는 ROS(rclpy)를 초기화하지 않는다."""
-    for name in ("connection", "gripper", "rg2", "virtual", "virtual_motion"):
+    for name in ("connection", "gripper", "rg2"):
         importlib.import_module(f"robot_common.{name}")
     import rclpy
     assert not rclpy.ok()
@@ -162,7 +159,7 @@ def test_read_status_format():
 
 # ── 4. 환경·좌표 검사 ──────────────────────────────────────────
 def test_check_environment(monkeypatch, capsys):
-    """도메인 30 로컬, 또는 강의실 서버를 쓰는 도메인 30·31 을 허용한다 (2026-12-16 cha: step3 기준과 맞춤).
+    """도메인 30 로컬, 또는 강의실 서버를 쓰는 도메인 30·31 을 허용한다 (step3 기준과 같음).
 
     강의실 서버를 쓸 때 SUBNET(/opt/ros/jazzy 기본값)은 허용하고 LOCALHOST 는 막는다.
     """
@@ -218,53 +215,8 @@ def test_check_result_and_same_joints():
     assert not connection.same_joints(poses.HOME, [0.3, 0, 90, 0, 90, 0])
 
 
-# ── 5. 가상 시험 도구 계산 ─────────────────────────────────────
-def test_virtual_helpers():
-    """플랜지 변환(홈은 그대로), 가상 그리퍼 각도, 재생 시간, 경유점 나누기를 확인한다."""
-    home_flange = [366.11, 5.08, 8.0, 89.96, -179.91, 90.04]
-    flange = virtual.flange_target(poses.P_HOME, home_flange)
-    assert flange[:3] == pytest.approx(home_flange[:3])
-    assert geometry.angle_between(flange[3:], home_flange[3:]) == pytest.approx(0.0, abs=1e-6)
-    with pytest.raises(ValueError):
-        virtual.finger_angle(200.0)
-    seconds = virtual.duration([0, 0, 0], [100, 0, 0], [0] * 6, [[10.0] * 6], 50.0)
-    assert seconds == pytest.approx(max(1.0, 2.0, 10.0 / 25.0) * 1.5)
-    points = []
-    for i in range(107):
-        points.append([float(i)] * 6)
-    assert [len(c) for c in virtual_motion.split_points(points)] == [100, 7]
-    assert virtual_motion.line_speed([50.0, 20.0]) == 50.0
-    assert virtual_motion.joints_close([0.0] * 6, [0.005] + [0.0] * 5, 0.01)
-    assert math.isfinite(float(virtual.finger_angle(10.0)))
-
-
-def test_virtual_solve_picks_nearest_turn():
-    """역기구학 답이 360도 넘어가도 직전 관절각에 가까운 쪽(±180도 안)을 고르고, 10도 넘게 바뀌면 중단한다."""
-    class Robot:
-        """정해 둔 역기구학·순기구학 답을 돌려주는 가짜 가상 로봇."""
-
-        def __init__(self, answer):
-            """역기구학 답(관절각 도)을 저장한다."""
-            self.answer = answer
-
-        def call(self, service, path, **fields):
-            """역기구학 응답 흉내."""
-            return type("Reply", (), {"conv_posj": self.answer})()
-
-        def forward(self, joints):
-            """순기구학 흉내: 항상 같은 플랜지 자세."""
-            return [400.0, 0.0, 300.0, 0.0, 180.0, 0.0]
-
-    flange = [400.0, 0.0, 300.0, 0.0, 180.0, 0.0]
-    previous = [0.0, 0.0, 90.0, 0.0, 90.0, 170.0]
-    joints = virtual.solve(Robot([0.0, 0.0, 90.0, 0.0, 90.0, -185.0]), 2, flange, previous)
-    assert joints[5] == pytest.approx(175.0)
-    with pytest.raises(SystemExit):
-        virtual.solve(Robot([0.0, 0.0, 90.0, 0.0, 90.0, 150.0]), 2, flange, previous)
-
-
 def test_first_call_waits_once_per_service(monkeypatch):
-    """처음 쓰는 서비스는 1초 쉬고 첫 요청을 보낸다. 같은 서비스는 다시 쉬지 않는다 (2026-12-18 cha)."""
+    """처음 쓰는 서비스는 1초 쉬고 첫 요청을 보낸다. 같은 서비스는 다시 쉬지 않는다."""
     import sys
     from types import SimpleNamespace
     from unittest import mock
@@ -286,7 +238,7 @@ def test_first_call_waits_once_per_service(monkeypatch):
 
 
 def test_read_only_query_is_asked_again_but_commands_are_not(monkeypatch):
-    """읽기 전용 조회는 응답이 사라지면 최대 3번 다시 묻고, 동작 시작 같은 명령은 다시 보내지 않는다 (2026-12-18 cha)."""
+    """읽기 전용 조회는 응답이 사라지면 최대 3번 다시 묻고, 동작 시작 같은 명령은 다시 보내지 않는다."""
     import sys
     from types import SimpleNamespace
     from unittest import mock
@@ -313,7 +265,7 @@ def test_read_only_query_is_asked_again_but_commands_are_not(monkeypatch):
 
 
 def test_failure_before_motion_exits_3(monkeypatch):
-    """팔 이동 명령(DRL)을 보내기 전 실패면 종료 코드 3, 보낸 뒤 실패는 원래대로 (2026-12-18 cha)."""
+    """팔 이동 명령(DRL)을 보내기 전 실패면 종료 코드 3, 보낸 뒤 실패는 원래대로."""
     monkeypatch.setattr(connection, "MOTION_SENT", False)
 
     def comm_fail():

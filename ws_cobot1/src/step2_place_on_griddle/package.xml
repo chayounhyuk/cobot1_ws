@@ -4,7 +4,7 @@
   <name>step2_place_on_griddle</name>
   <version>0.0.0</version>
   <description>Takoyaki pick and place with RG2 gripper (Doosan M0609)</description>
-  <maintainer email="dltn702600@gmail.com">cha</maintainer>
+  <maintainer email="maintainer@example.com">cha</maintainer>
   <license>MIT</license>
 
   <depend>rclpy</depend>

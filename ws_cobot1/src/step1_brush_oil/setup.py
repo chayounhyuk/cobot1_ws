@@ -14,7 +14,6 @@ setup(
     install_requires=['setuptools'],
     zip_safe=True,
     maintainer='haji',
-    maintainer_email='fugfv130@naver.com',
     description='열판 기름칠 경로와 붓질 시험',
     license='Apache-2.0',
     extras_require={
@@ -24,7 +23,7 @@ setup(
     },
     entry_points={
         'console_scripts': [
-            # 2026-12-16 (cha): 시나리오 launch 에서 ros2 run 으로 부르려고 등록
+            # 시나리오 launch 에서 ros2 run 으로 부른다
             'brush_oil = step1_brush_oil.manual_tests.brush_oil_real_trial:main',
         ],
     },

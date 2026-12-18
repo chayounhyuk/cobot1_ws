@@ -1,7 +1,4 @@
-"""Base 좌표 이동, 자세 회전 계산과 보간. 길이는 mm, 각도는 도 단위다. 로봇과 통신하지 않는다.
-
-2026-12-16 step3 common/geometry.py에서 옮겼다. angle_between은 step1 robot_link.py에서 옮겼다.
-"""
+"""Base 좌표 이동, 자세 회전 계산과 보간. 길이는 mm, 각도는 도 단위다. 로봇과 통신하지 않는다."""
 import math
 
 from scipy.spatial.transform import Rotation, Slerp

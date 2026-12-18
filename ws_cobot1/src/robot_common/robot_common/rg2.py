@@ -1,6 +1,5 @@
 """RG2 그리퍼 서비스 통신: 명령 서비스 확인, 명령 한 글자 보내기, 상태 한 번 읽기. 언제 무엇을 보낼지는 gripper.py가 정한다.
 
-2026-12-16 step5 sauce/progressive_width.py(check_service)와 sauce/real_rg2.py(read_status)에서 옮겼다.
 ROS 관련 import는 함수 안에서 한다. 이 파일을 불러오는 것만으로는 아무것도 보내지 않는다.
 """
 import json

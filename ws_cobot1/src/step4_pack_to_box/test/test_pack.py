@@ -154,7 +154,7 @@ def test_release_report_sign(capsys):
 
 
 def test_in_holder_resume():
-    """2026-12-16 실물: 거치대 바닥 16.7 mm 위에서 힘 정지 → --return-only 로 그 자리에서 열기."""
+    """실물 사례: 거치대 바닥 16.7 mm 위에서 힘 정지 → --return-only 로 그 자리에서 열기."""
     h = c.holder_plan()
     assert run.in_holder(c.with_z(h.tip, h.tip[2] + 16.7), h)
     assert not run.in_holder(h.above, h)

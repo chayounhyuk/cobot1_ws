@@ -65,7 +65,7 @@ def wait_home(robot):
             return joints, pose
         elif state not in (1, 3):
             raise SystemExit("홈 이동 상태 미확인")
-        time.sleep(0.4)  # 2026-12-18 cha: 0.25 → 0.4 (드라이버 조회 줄이기)
+        time.sleep(0.4)  # 드라이버에 조회가 몰리지 않게
     raise SystemExit("홈 이동 시간 초과. 계속 움직일 수 있습니다.")
 
 

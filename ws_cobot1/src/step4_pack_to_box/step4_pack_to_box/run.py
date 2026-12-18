@@ -107,7 +107,7 @@ def load_cache():
             cache = json.load(f)
     except (OSError, ValueError):
         cache = {}
-    if "segments" not in cache:          # 예전 형식(칸 조합 단위)은 버린다
+    if "segments" not in cache:          # 다른 형식(칸 조합 단위)으로 저장된 파일은 버린다
         cache = {"segments": {}, "spaces": {}}
     return cache
 
@@ -258,15 +258,15 @@ def report_release(log, p):
 
 
 DRL_SETTLE = 1.0  # s, 앞 DRL 이 끝난 뒤 다음 DRL 을 보내기 전 쉬는 시간
-FORCE_SAMPLE_GAP = 0.15  # s, PC 힘 기록 간격 (예전 0 = 쉬지 않음, 0.05, 2026-12-18 cha 0.15: 초당 약 13번 × 2)
+FORCE_SAMPLE_GAP = 0.15  # s, PC 힘 기록 간격 (드라이버에 조회가 몰리지 않게)
 _last_drl_end = -1e9
 
 
 def run_drl(robot, code, log=None, phase=""):
     """DRL 하나를 보내고 끝날 때까지 기다린다. 기다리는 동안 힘을 기록한다. 끝난 뒤 (관절각, 좌표)."""
     from step3_flip_with_awl.common.checks import read_pose
-    # 2026-12-17 HMI: 앞 DRL 이 끝나자마자(0.1~0.3초) 다음 DRL 을 보내면 드라이버가 drl_start 에서 멈춘 적이 있다
-    # (실기: T1-0 끝 직후 드라이버 무응답 → step4 실패). 앞 프로그램이 끝난 뒤 DRL_SETTLE 초는 쉬고 보낸다.
+    # 앞 DRL 이 끝나자마자 다음 DRL 을 보내면 드라이버가 drl_start 에서 멈출 수 있다.
+    # 앞 프로그램이 끝난 뒤 DRL_SETTLE 초는 쉬고 보낸다.
     global _last_drl_end
     wait = DRL_SETTLE - (time.monotonic() - _last_drl_end)
     if wait > 0:
@@ -276,7 +276,7 @@ def run_drl(robot, code, log=None, phase=""):
     begin, last, playing = time.monotonic(), 0.0, False
     while True:
         now = time.monotonic()
-        if now - last >= 0.5:  # 2026-12-18 cha: DRL 상태 확인 0.3 → 0.5초
+        if now - last >= 0.5:  # DRL 상태 확인 간격 0.5초
             last = now
             state = robot.call(robot.srv.GetDrlState, "drl/get_drl_state").drl_state
             if state == 0:
@@ -286,12 +286,12 @@ def run_drl(robot, code, log=None, phase=""):
             if now - begin > 300:
                 raise SystemExit("5분 넘게 끝나지 않음. 로봇 상태를 확인하세요.")
         if log:
-            # 2026-12-17 HMI: 쉬지 않고 기록하면 초당 약 470번 x 2 조회가 드라이버에 몰림. 실기에서 긴 DRL 이 끝나는 순간
-            # 드라이버가 두 번 멈춤(no-step). 힘 기록은 PC 기록용(보호 정지는 DRL 안에서) → 초당 약 20번으로 줄임.
+            # 쉬지 않고 기록하면 조회가 드라이버에 몰려 긴 DRL 이 끝나는 순간 드라이버가 멈출 수 있다.
+            # 힘 기록은 PC 기록용(보호 정지는 DRL 안에서)이라 간격을 둔다.
             log.sample(phase)
             time.sleep(FORCE_SAMPLE_GAP)
         else:
-            time.sleep(0.3)  # 2026-12-18 cha: 0.1 → 0.3
+            time.sleep(0.3)
     _last_drl_end = time.monotonic()
     if not playing:
         raise SystemExit("실행 상태를 확인하지 못했습니다. DRL 시작 오류 가능")
@@ -364,7 +364,7 @@ def run_return(robot, h, start, log, step):
     snapshot(robot, start[0][1])
     _, pose = run_drl(robot, drl.holder_down(h, start), log, "반납")
     if math.dist(pose[:3], h.tip[:3]) > 1.0:
-        # 사용자 결정 (2026-12-16): 거치대에 걸려 힘으로 멈추면 더 내려가지 않고 그 자리에서 그리퍼를 연다.
+        # 거치대에 걸려 힘으로 멈추면 더 내려가지 않고 그 자리에서 그리퍼를 연다.
         print(f"! 거치대 바닥 {pose[2] - h.tip[2]:.1f} mm 위에서 힘 정지 (Z {pose[2]:.1f}). 그 자리에서 그리퍼를 엽니다. "
               "송곳이 거치대에 제대로 들어갔는지 확인하세요.")
     release_skewer(robot, h)
@@ -494,7 +494,7 @@ def main(argv=None):
     if args.preview:
         preview([] if args.return_only else args.cells)
     else:
-        from step3_flip_with_awl.pick.runner import run_safely   # 2026-12-18 cha: 움직이기 전 실패면 종료 코드 3
+        from step3_flip_with_awl.pick.runner import run_safely   # 움직이기 전 실패면 종료 코드 3
         run_safely(lambda: connect_and_run(args))
 
 

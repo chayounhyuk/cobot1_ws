@@ -1,4 +1,4 @@
-"""전체 시나리오 (지금까지 연결된 부분): 가스 켜기 → 붓 기름칠 → step2 놓기 → step3 뒤집기 → step4 포장·송곳 반납
+"""전체 시나리오: 가스 켜기 → 붓 기름칠 → step2 놓기 → step3 뒤집기 → step4 포장·송곳 반납
 → step5 소스·가쓰오부시 → 가스 끄기.
 
     ros2 launch takoyaki_scenario takoyaki.launch.py                     가스 켜기 + 공 4개
@@ -26,9 +26,9 @@ from takoyaki_scenario.launch_chain import chain, place_flip_pack
 def setup(context):
     def arg(name):
         return LaunchConfiguration(name).perform(context)
-    # 2026-12-17 HMI: speed:=N 이면 모든 단계 전체 속도를 N% 로 (가스·step2·소스는 인자, step1·3·4 는 TAKOYAKI_SPEED).
-    # 비우면 예전처럼 단계마다 기본값 (가스 gas_speed, step2 step2_speed, 나머지 50).
-    speed = context.launch_configurations.get("speed", "").strip()   # 없으면 예전 방식
+    # speed:=N 이면 모든 단계 전체 속도를 N% 로 (가스·step2·소스는 인자, step1·3·4 는 TAKOYAKI_SPEED).
+    # 비우면 단계마다 기본값 (가스 gas_speed, step2 step2_speed, 나머지 50).
+    speed = context.launch_configurations.get("speed", "").strip()
     if speed and not (speed.isdigit() and 1 <= int(speed) <= 100):
         raise RuntimeError(f"speed 는 1~100 (%): {speed!r}")
     gas_speed = speed or arg("gas_speed")
@@ -38,13 +38,13 @@ def setup(context):
         steps.append(("gas_on", ["ros2", "run", "step6_turn_gas_on_off", "gas_knob", "on", gas_speed]))
     if arg("brush").lower() in ("true", "1", "yes"):
         steps.append(("brush", ["ros2", "run", "step1_brush_oil", "brush_oil", "--execute", "--yes",
-                                "--count", arg("count")]))  # 2026-12-17 HMI: 주문 개수만큼 칠함
+                                "--count", arg("count")]))  # 주문 개수만큼 칠함
     steps += place_flip_pack(int(arg("count")), speed or arg("step2_speed"), arg("cells").split())
     if arg("sauce").lower() in ("true", "1", "yes"):
         steps.append(("sauce", ["ros2", "run", "step5_apply_sauce", "sauce", "--run", "--speed", speed or "50", "--force", "40"]))
     if arg("gas_off").lower() in ("true", "1", "yes"):
         steps.append(("gas_off", ["ros2", "run", "step6_turn_gas_on_off", "gas_knob", "off", gas_speed]))
-    # 2026-12-18 cha: from:=<단계> 면 그 단계부터 이어서 (실패 뒤 현장을 정리하고 남은 단계만 할 때)
+    # from:=<단계> 면 그 단계부터 이어서 (실패 뒤 현장을 정리하고 남은 단계만 할 때)
     start = context.launch_configurations.get("from", "").strip()
     if start:
         names = [name for name, _ in steps]
@@ -58,7 +58,7 @@ def generate_launch_description():
     return LaunchDescription([
         DeclareLaunchArgument("gas_on", default_value="true", description="처음에 가스 켜기 (true/false)"),
         DeclareLaunchArgument("gas_off", default_value="true", description="맨 마지막에 가스 끄기 (true/false)"),
-        DeclareLaunchArgument("gas_speed", default_value="60", description="가스 켜기·끄기 전체 속도 % (2026-12-16 30 → 60, 손잡이 근처는 실제 속도 그대로)"),
+        DeclareLaunchArgument("gas_speed", default_value="60", description="가스 켜기·끄기 전체 속도 %"),
         DeclareLaunchArgument("brush", default_value="true", description="가스 켜기 다음 붓 기름칠 (true/false)"),
         DeclareLaunchArgument("sauce", default_value="true", description="step4 다음 소스·가쓰오부시 (true/false)"),
         DeclareLaunchArgument("speed", default_value="", description="모든 단계 전체 속도 % (비우면 단계마다 기본값)"),

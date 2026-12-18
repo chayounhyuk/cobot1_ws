@@ -1,4 +1,4 @@
-"""사인파 도포 (2026-12-18 cha). 로봇 연결 없음."""
+"""사인파 도포. 로봇 연결 없음."""
 import math
 
 import pytest
@@ -22,7 +22,7 @@ def test_squeeze_is_one_movesx_through_old_corners():
     code = cycle_motion.program(5, begin, phases[4], False)
     assert code.startswith("movesx([") and code.count("posx(") == 48 and "\n" not in code
     assert code.endswith("vel=100, acc=100, ref=DR_BASE)")
-    for k in range(6):                                   # 예전 지그재그 꼭짓점 ±20 mm 를 지난다
+    for k in range(6):                                   # 좌우 끝점 ±20 mm 를 지난다
         corner = goals[8 * k + 3]
         assert corner[0] - begin[0] == pytest.approx(20 if k % 2 == 0 else -20)
     assert goals[-1][0] == begin[0] and begin[1] - goals[-1][1] == pytest.approx(70)

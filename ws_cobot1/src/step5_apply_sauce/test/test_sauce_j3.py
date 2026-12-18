@@ -1,5 +1,5 @@
-"""teamsod 후 pytest -qs test/test_sauce_j3.py. 사용자 출발 자세와 팀 URDF로 도달 범위 비교.
-로봇 연결과 명령 전송 없이 현재 도포 경로와 가상 박스 이동을 비교한다.
+"""실행: pytest -qs test/test_sauce_j3.py. 실측 출발 자세와 M0609 URDF로 도달 범위 비교.
+로봇 연결과 명령 전송 없이 현재 도포 경로와 박스를 옮겼을 때를 비교한다.
 """
 import math
 import numpy as np
@@ -9,7 +9,7 @@ from robot_common.poses import HOME, P_HOME
 from scipy.spatial.transform import Rotation
 from step5_apply_sauce.sauce import real_path
 
-# 사용자 출발점 관절 J1~J6(도), GripperDA_v1 Base TCP(mm, 도)
+# 실측 출발점 관절 J1~J6(도), GripperDA_v1 Base TCP(mm, 도)
 JOINTS = [-14.15, 45.42, 74.38, 86.17, 96.92, -30.05]
 TCP = [629.96, 183.87, 241.7, 83.72, 90.0, 90.0]
 

@@ -21,10 +21,12 @@ def taught_transfer():
     return grip, lifted, box
 
 
-SPEED_SCALE = 4.0  # 측면 가상 시험의 팔 속도와 가속도 배율
+# 아래 값은 dispense_segment 의 입력 검사와 기본 도포 구간 계산에 쓴다.
+# 실물 도포 길이·속도는 box_140_short.py, RG2 폭은 real_config.py 에서 정한다.
+SPEED_SCALE = 4.0  # 기본 도포 속도 배율
 BACK_MM = 150.0  # 도포 중 손끝 전방 반대 방향 이동량(mm)
-DISPENSE_SPEED = 10.0 * SPEED_SCALE  # 가상 도포 직선 속도(mm/s)
-# 가상 RG2 시각화 전용 관절각(rad). 파지력이나 실측 폭이 아니다.
+DISPENSE_SPEED = 10.0 * SPEED_SCALE  # 기본 도포 직선 속도(mm/s)
+# RG2 손가락 관절각(rad) 검사값. 파지력이나 실측 폭이 아니다.
 HOLD_RAD = 0.10  # 모형을 잡는 자세
 SQUEEZE_RAD = 0.25  # 도포 중 추가로 조이는 자세
 TURN_DEG = 180.0  # 도포점에서 J6 상대 회전량(도)
@@ -33,7 +35,7 @@ TURN_DEG = 180.0  # 도포점에서 J6 상대 회전량(도)
 def dispense_segment(right):
     """J6 회전 후 손끝 반대 방향으로 후진할 Base 플랜지 시작점과 끝점(mm, 도)을 반환한다."""
     if not -0.558505 < HOLD_RAD < SQUEEZE_RAD < 0.785398:
-        raise ValueError("가상 파지와 조임 각도를 확인하세요.")
+        raise ValueError("파지와 조임 각도를 확인하세요.")
     for value in (BACK_MM, DISPENSE_SPEED):
         if not isfinite(value) or value <= 0:
             raise ValueError("도포 거리와 속도는 양수여야 합니다.")

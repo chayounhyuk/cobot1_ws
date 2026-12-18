@@ -17,7 +17,6 @@ setup(
     install_requires=['setuptools'],
     zip_safe=True,
     maintainer='cha',
-    maintainer_email='dltn702600@gmail.com',
     description='Run the takoyaki steps in sequence (gas on, brush oil, place, flip, pack)',
     license='MIT',
     entry_points={

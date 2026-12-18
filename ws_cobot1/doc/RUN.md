@@ -1,4 +1,4 @@
-# 실행 방법 / 설정 정리
+# 설치 · 실행 · 문제 해결
 
 ## 1. 사전 설치 (PC 마다 한 번)
 
@@ -8,60 +8,165 @@
 | DDS | `export RMW_IMPLEMENTATION=rmw_fastrtps_cpp` |
 | apt | `sudo apt install libpoco-dev ros-jazzy-xacro ros-jazzy-joint-state-publisher-gui ros-jazzy-hardware-interface ros-jazzy-ros2-control ros-jazzy-ros2-controllers` |
 | 나머지 ROS 의존성 | `cd ~/cobot1_ws/ws_dsr && rosdep install -r --from-paths src --ignore-src --rosdistro jazzy -y` |
-| (가상 모드) 에뮬레이터 | Docker 설치 → `sudo usermod -aG docker $USER` → 재로그인 → `cd ~/cobot1_ws/ws_dsr/src/doosan-robot2 && sudo ./install_emulator.sh` |
-| (실물) UDP 포트 권한 | `echo 'net.ipv4.ip_unprivileged_port_start=0' \| sudo tee /etc/sysctl.d/99-ros2-doosan.conf && sudo sysctl --system` |
+| UDP 포트 권한 (bringup PC) | `echo 'net.ipv4.ip_unprivileged_port_start=0' \| sudo tee /etc/sysctl.d/99-ros2-doosan.conf && sudo sysctl --system` |
+| 그리퍼 드라이버 (bringup PC) | `pip install --user --break-system-packages "pymodbus==3.9.2"` (3.10 이상은 드라이버와 맞지 않음) |
+| 오프라인 테스트 | `pytest`, `numpy`, `scipy` |
 
-## 2. 빌드 (순서 중요: ws_dsr → ws_cobot1)
+## 2. 빌드 (순서: ws_dsr → ws_cobot1)
 
 ```bash
 cd ~/cobot1_ws/ws_dsr && source /opt/ros/jazzy/setup.bash && colcon build --symlink-install
 cd ~/cobot1_ws/ws_cobot1 && source ~/cobot1_ws/ws_dsr/install/setup.bash && colcon build --symlink-install
 ```
 
-## 3. ROS 네트워크 설정
+`--symlink-install` 을 꼭 붙이세요. 없으면 포장 단계가 `config/pack_poses.json` 을 찾지 못합니다.
+Python 파일만 고쳤다면 다시 빌드하지 않아도 됩니다. `setup.py`(실행 이름)를 바꿨다면 다시 빌드합니다.
 
-**bringup 터미널과 실행 터미널의 값이 같아야** 서로를 찾습니다. 설정을 바꾼 뒤에는 **새 터미널**을 쓰세요
-(`source ~/.bashrc` 만으로는 이미 설정된 값이 지워지지 않음). 확인: `env | grep ROS_`
+## 3. ROS 네트워크
 
-| 방식 | 설정 |
+**bringup 터미널과 실행 터미널의 설정이 같아야** 서로를 찾습니다. 설정을 바꾼 뒤에는 **새 터미널**을 여세요.
+확인: `env | grep -E "ROS_|RMW_"`
+
+| 구성 | 설정 |
 |---|---|
-| 팀 Discovery Server (와이파이, 로봇은 팀원 PC 에 랜선) | `ROS_DOMAIN_ID=30`, `ROS_DISCOVERY_SERVER=172.24.3.240:11811`, `ROS_SUPER_CLIENT=TRUE`, `ROS_AUTOMATIC_DISCOVERY_RANGE` 는 LOCALHOST 아님 |
-| 혼자 (내 PC 에 랜선) | 각자 다른 `ROS_DOMAIN_ID`, `ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST`, `ROS_DISCOVERY_SERVER` / `ROS_SUPER_CLIENT` 없음 |
+| Discovery Server (기본, 전체 공정) | `ROS_DOMAIN_ID=30` (또는 31), `ROS_DISCOVERY_SERVER=<서버 IP>:11811`, `ROS_SUPER_CLIENT=TRUE`, `ROS_AUTOMATIC_DISCOVERY_RANGE` 는 비우거나 SUBNET |
+| PC 한 대 로컬 | `ROS_DOMAIN_ID=30`, `ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST`, `ROS_DISCOVERY_SERVER` / `ROS_SUPER_CLIENT` 없음 |
 
-- bringup 은 **로봇에 랜선이 연결된 PC 한 대에서만** 실행 (컨트롤러 하나에 bringup 하나)
-- 와이파이로 로봇을 움직일 때는 명령이 늦을 수 있으니 비상정지 버튼을 손에 들고
+- 붓·뒤집기·포장 단계는 시작할 때 위 두 구성 중 하나인지 검사하고, 아니면 로봇을 움직이지 않고 끝냅니다.
+  소스 단계(step5)는 Discovery Server 구성에서만 실행합니다 (PC 한 대 로컬 구성이면 `sauce:=false`).
+- 검사하는 Discovery Server 주소는 `robot_common/checks.py` 와 `step3_flip_with_awl/common/checks.py` 의 `CLASSROOM_SERVER` 입니다.
+  다른 서버를 쓰면 두 값을 바꾸세요.
+- bringup 은 **로봇에 랜선이 연결된 PC 한 대에서만** 실행합니다 (컨트롤러 하나에 bringup 하나).
+- 로봇을 움직이는 PC 도 **한 대만** 둡니다. 두 PC 에서 동시에 실행하면 명령이 겹칩니다.
+- 무선으로 로봇을 움직일 때는 명령이 늦을 수 있으니 비상정지 버튼을 손에 두세요.
 
-## 4. 실물 공통 설정
-
-| 항목 | 값 |
-|---|---|
-| 로봇 컨트롤러 | `192.168.1.100` (PC 유선 `192.168.1.x`) |
-| 그리퍼 Compute Box | `192.168.1.1`. 모든 단계가 Modbus 방식 (`/onrobot/sendCommand`, DO·WebLogic 안 씀) |
-| 그리퍼 드라이버 | bringup 의 `OnRobotRGControllerServer`. bringup PC 에 `pip install --user --break-system-packages "pymodbus==3.9.2"` (3.10 이상 안 맞음) |
-| 그리퍼 상태 서비스 | 붓(step1)·소스(step5) 는 `/dsr01/rg2/status` (std_srvs/Trigger, bringup PC 패치) 필요 |
-| 펜던트 Tool / TCP | `Tool Weight` + `GripperDA_v1` (z 208.4) / `Skewer_Weight` + `Skewer` (z 337.5, 송곳 끝) / `Brush_Weight` + `Brush` |
-| 펜던트 관절 범위 | J3 ±135° |
-
-- Tool/TCP 는 수동 모드에서만 바뀌므로 각 단계 코드가 수동 → 설정 → 자동으로 바꾼다
-- 전체 속도(펜던트 속도 슬라이더와 같은 값)는 제어기에 남으므로 각 단계가 시작할 때 다시 정한다
-- 직접교시가 필요하면 수동 모드로 (실행하면 코드가 자동 모드로 다시 바꿈):
-  `ros2 service call /dsr01/dsr_controller2/system/set_robot_mode dsr_msgs2/srv/SetRobotMode "{robot_mode: 0}"`
-
-## 5. 실행
+연결 확인 (로봇은 움직이지 않음):
 
 ```bash
 source ~/cobot1_ws/ws_dsr/install/setup.bash && source ~/cobot1_ws/ws_cobot1/install/setup.bash
-ros2 launch takoyaki_scenario takoyaki.launch.py count:=1     # 전체 시나리오 (가스 켜기 → … → 가스 끄기)
+ros2 service list | grep -E "rg2/status|get_robot_state"    # 두 개가 보여야 함
 ```
 
-단계별 단독 실행과 설정은 각 패키지 README 를 본다.
+## 4. 로봇·그리퍼 설정
+
+| 항목 | 값 |
+|---|---|
+| 로봇 컨트롤러 | `192.168.1.100`, 포트 12345 (bringup PC 유선 `192.168.1.x`) |
+| 그리퍼 Compute Box | `192.168.1.1`. 모든 단계가 Modbus 방식 (`/onrobot/sendCommand`) |
+| 그리퍼 상태 서비스 | `/dsr01/rg2/status` (std_srvs/Trigger). 붓·소스 단계와 잡기 확인에 필요 |
+| 펜던트 Tool / TCP | `Tool Weight` + `GripperDA_v1` (Z 208.4 mm, 손가락 중간) / `Skewer_Weight` + `Skewer` (Z 337.5 mm, 송곳 끝) / `Brush_Weight` + `Brush` |
+| 펜던트 관절 범위 | J3 ±135° (경로 검사도 이 값을 씀) |
+
+- **그리퍼 명령**: 숫자 문자열은 목표 폭(0.1 mm 단위, `"450"` = 45 mm). 힘은 명령에 넣을 수 없고 `"d"`(−2.5 N) / `"i"`(+2.5 N)로만
+  바꿉니다. 그래서 각 단계는 시작할 때 `"d"` 16번(0 N) 뒤 `"i"` 를 필요한 만큼 보내 힘을 다시 맞춥니다.
+- **Tool / TCP** 는 수동 모드에서만 바뀌므로, 코드가 수동 → 설정 → 자동 순서로 바꿉니다.
+- **전체 속도**(펜던트 속도 슬라이더와 같은 값)는 제어기에 남아 다음 프로그램이 따라가므로 각 단계가 시작할 때 다시 정합니다.
+- 직접교시가 필요하면 수동 모드로 바꿉니다 (실행하면 코드가 자동 모드로 되돌림):
+  `ros2 service call /dsr01/dsr_controller2/system/set_robot_mode dsr_msgs2/srv/SetRobotMode "{robot_mode: 0}"`
+- 수동 그리퍼 시험: `ros2 service call /onrobot/sendCommand onrobot_rg_msgs/srv/SetCommand "{command: '450'}"`
+
+## 5. 실행
+
+### 현장 준비
+
+- [ ] 펜던트 자동 모드, 비상정지를 바로 누를 수 있는 위치
+- [ ] 그리퍼가 비어 있음
+- [ ] 가스 손잡이 꺼짐 위치
+- [ ] 공은 바닥 첫 줄(pick 0~)에, 판 T1 과 포장 상자 안은 비어 있음
+- [ ] 붓·송곳은 거치대에, 소스통·가쓰오부시 통은 제자리에
+
+### 전체 공정
+
+```bash
+source ~/cobot1_ws/ws_dsr/install/setup.bash && source ~/cobot1_ws/ws_cobot1/install/setup.bash
+ros2 launch takoyaki_scenario takoyaki.launch.py count:=1 speed:=50
+```
+
+| 옵션 | 뜻 |
+|---|---|
+| `count:=N` | 공 개수 (1~4, 기본 4) |
+| `speed:=N` | 모든 단계의 전체 속도 % (1~100). 비우면 단계마다 기본값 |
+| `from:=<단계>` | 그 단계부터 이어서 (`gas_on brush step2 step3 step4 sauce gas_off`) |
+| `gas_on:=false` 등 | 단계 빼기 (`gas_on`, `brush`, `sauce`, `gas_off`) |
+
+자세한 내용은 [takoyaki_scenario/README.md](../src/takoyaki_scenario/README.md), 단계별 단독 실행은 각 패키지 README 를 보세요.
 
 | 단계 | 패키지 | 단독 실행 |
 |---|---|---|
 | 가스 켜기·끄기 | `step6_turn_gas_on_off` | `ros2 run step6_turn_gas_on_off gas_knob on\|off` |
 | 붓 기름칠 | `step1_brush_oil` | `ros2 run step1_brush_oil brush_oil --execute` |
-| 타코야끼 놓기 | `step2_place_on_griddle` | `ros2 run step2_place_on_griddle takoyaki_pick_and_place` |
+| 공 놓기 | `step2_place_on_griddle` | `ros2 run step2_place_on_griddle takoyaki_pick_and_place` |
 | 송곳 집기 → 뒤집기 | `step3_flip_with_awl` | `ros2 run step3_flip_with_awl step3_run` |
 | 포장 → 송곳 반납 | `step4_pack_to_box` | `ros2 run step4_pack_to_box pack_to_box` |
 | 소스·가쓰오부시 | `step5_apply_sauce` | `ros2 run step5_apply_sauce sauce --run` |
-| 전체 순서 | `takoyaki_scenario` | `ros2 launch takoyaki_scenario takoyaki.launch.py` |
+
+### 주문으로 실행 (키오스크 · HMI 연동)
+
+주문 러너는 `/kitchen/order` 토픽으로 들어온 주문을 하나씩 받아 주문마다 위의 `ros2 launch` 를 실행하고,
+단계별 시작 / 완료 / 실패를 `/kitchen/progress` 와 `/kitchen/step` 으로 보냅니다. 주문 웹·HMI 는 이 저장소에 없고 토픽으로만 연결합니다.
+
+```bash
+python3 ~/cobot1_ws/ws_cobot1/scripts/kitchen_order_runner.py           # 연습: 실행할 명령만 출력, 로봇 안 움직임
+python3 ~/cobot1_ws/ws_cobot1/scripts/kitchen_order_runner.py --run 50  # 실제: 주문마다 count:=<알 수> speed:=50
+```
+
+- 러너는 로봇을 움직이는 PC **한 대에서만** 켭니다. 러너를 켠 동안 `ros2 launch` 를 따로 실행하지 마세요.
+- 러너는 주문마다 **가스 켜기부터** 시작합니다. 중간에 실패했다면 가스 손잡이를 꺼진 위치로 돌려 놓고 다시 주문하거나,
+  `ros2 launch … from:=<단계>` 로 남은 단계만 실행하세요.
+
+### HMI 연동 기능
+
+| 기능 | 동작 |
+|---|---|
+| STOP / START | HMI 의 STOP 으로 로봇이 멈추면 각 단계는 목표에 도착할 때까지 기다리고, START 로 다시 움직이면 이어서 진행 (가스·놓기 단계는 60초 넘게 멈추면 중단) |
+| 잡기 확인 | 붓·공·송곳을 닫은 직후와 옮기는 중에 RG2 "잡음" 신호를 확인. 못 잡았으면 그리퍼를 열고 `/kitchen/grip_alarm` 으로 알린 뒤 `/kitchen/grip_answer` 의 답(다시 잡기 / 공정 중단)을 기다림 (`robot_common/grip_guard.py`) |
+
+잡기 실패 시에는 시간 제한 없이 답을 기다립니다. ROS 가 꺼진 오프라인 실행에서는 잡기 확인을 하지 않습니다.
+소스통과 가쓰오부시 통(고무통)은 RG2 잡음 신호가 켜지지 않아 잡기 확인을 하지 않으니 눈으로 확인하세요.
+
+**멈출 때:** 펜던트 정지 / 비상정지. 터미널의 `Ctrl+C` 는 로봇을 멈추지 않습니다.
+
+## 6. 문제 해결
+
+| 증상 | 원인 / 해결 |
+|---|---|
+| `The passed service type is invalid` | 터미널에서 `ws_dsr`·`ws_cobot1` 의 `setup.bash` 를 source 하지 않음 |
+| 서비스 호출이 멈춤 / 아무 응답 없음 | bringup 터미널과 실행 터미널의 ROS 설정이 다름 (`env \| grep ROS_` 비교) |
+| 첫 요청만 응답 없음 | Discovery Server 에서 서비스가 보인 직후 첫 응답이 사라질 수 있음. 코드는 처음 쓰는 서비스마다 1초 쉬고, 읽기 전용 조회는 최대 3번 다시 물음 |
+| 단계가 종료 코드 3 으로 끝남 | 팔을 움직이기 전 통신 실패. launch 가 `wait_driver` 로 드라이버가 정상(자동 모드·대기·실행 중 DRL 없음)이 될 때까지 최대 180초 기다렸다가 그 단계를 다시 실행 (단계마다 최대 3번) |
+| `NOT REACHABLE` / 이동 거부 | 팔이 닿지 않는 좌표. 각 단계는 거부되면 다음 명령으로 넘어가지 않고 그 자리에서 중단 |
+| 그리퍼가 안 움직임 | bringup PC 의 `pymodbus` 버전(3.9.2), Compute Box 연결 확인 |
+| 공을 놓을 때 제어기 경고 1903 | 순응제어 요청이 거절됨. 공은 놓이지만 놓인 상태를 확인 |
+
+**드라이버가 응답하지 않는 경우** (드물게 DRL 이 끝나는 순간): 두산 드라이버는 서비스 요청을 한 줄로 처리하고 제어기 응답을
+시간 제한 없이 기다려서, 요청 하나가 막히면 전체가 멈춥니다. 각 단계는 조회 간격을 두어 요청이 몰리지 않게 했습니다.
+멈췄다면 HMI STOP 이 듣지 않을 수 있으니 펜던트를 쓰고, 멈춘 시각과 단계를 적은 뒤 bringup 을 다시 켭니다.
+그리퍼가 도구를 잡고 있으면 손으로 받친 뒤 여세요. 원인을 보려면 bringup 을 로그로 남겨 둡니다:
+
+```bash
+ros2 launch m0609_rg2_bringup bringup.launch.py mode:=real host:=192.168.1.100 port:=12345 model:=m0609 2>&1 | tee ~/driver_$(date +%H%M).log
+```
+
+## 7. 오프라인 테스트
+
+로봇 없이 경로 계산, DRL 생성, 그리퍼 순서, 경로 검사(URDF 모델), launch 순서를 검사합니다. `ws_dsr`·`ws_cobot1` 를 source 한 뒤 각 패키지 폴더에서:
+
+```bash
+cd ~/cobot1_ws/ws_cobot1/src/<패키지> && python3 -m pytest -q test
+```
+
+| 패키지 | 테스트 수 |
+|---|---|
+| robot_common | 33 |
+| step1_brush_oil | 30 |
+| step3_flip_with_awl | 96 |
+| step4_pack_to_box | 11 |
+| step5_apply_sauce | 114 |
+| step6_turn_gas_on_off | 7 |
+| takoyaki_scenario | 6 |
+
+step5 는 환경 검사 테스트가 로컬 설정을 기대하므로 이렇게 실행합니다:
+
+```bash
+env -u ROS_DISCOVERY_SERVER -u ROS_SUPER_CLIENT ROS_DOMAIN_ID=30 ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST python3 -m pytest -q test
+```

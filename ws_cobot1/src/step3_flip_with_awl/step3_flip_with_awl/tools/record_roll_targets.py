@@ -3,7 +3,7 @@
 
 펜던트로 송곳 끝을 공 표면에 닿게(들어가기 직전) 맞춘 뒤 Enter 를 누르면
 Base 기준 Skewer TCP 좌표(posx)와 관절각(posj)을 config/roll_targets.json 에 저장한다.
-활성 TCP 가 Skewer 가 아니면 저장하지 않는다. 기록한 값은 roll/config.py 의 CELLS 에 옮겨 쓴다.
+활성 TCP 가 Skewer 가 아니면 저장하지 않는다. 기록한 값은 roll/config.py 의 CELLS 에 옮겨 적는다.
 
 실행 (bringup 과 같은 네트워크 설정의 터미널에서):
     ros2 run step3_flip_with_awl record_roll_targets

@@ -1,7 +1,6 @@
 """새 박스 도포 경로(Base 기준 GripperDA_v1 왼쪽 변 중앙 TCP, 회전 후 자세 가정)를 계산한다.
 
-active_plan()을 실물 경로 계획(planning.py)과 가상 경로(virtual/step5_plan.py)가 함께 쓴다.
-로봇 연결 및 실행 기능은 없다. 교시값 비교 출력(compare)은 정리하며 삭제했다.
+active_plan()을 실물 경로 계획(planning.py)이 쓴다. 로봇 연결 및 실행 기능은 없다.
 """
 from robot_common.poses import P_HOME
 

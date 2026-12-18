@@ -4,7 +4,7 @@
   <name>step4_pack_to_box</name>
   <version>0.0.0</version>
   <description>Pick flipped takoyaki with the skewer and drop them at the packing table (Doosan M0609 + RG2)</description>
-  <maintainer email="dltn702600@gmail.com">cha</maintainer>
+  <maintainer email="maintainer@example.com">cha</maintainer>
   <license>MIT</license>
 
   <depend>rclpy</depend>

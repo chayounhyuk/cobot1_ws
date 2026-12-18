@@ -2,7 +2,7 @@
 
 좌표는 Base 기준 붓 끝 TCP(Brush)의 [X, Y, Z(mm), A, B, C(도)]다.
 단계 한 줄은 (종류, 설명, 목표 자세, 속도, 가속도)이고 종류는 "move"(직선) 또는 "j6"(J6만 회전)다.
-"j6" 단계의 목표 자세는 J6를 돌린 뒤의 붓 끝 자세(계산값)로, 가상 경로 검사와 도착 확인에 쓴다.
+"j6" 단계의 목표 자세는 J6를 돌린 뒤의 붓 끝 자세(계산값)로, 도착 확인에 쓴다.
 
 전체 순서:
   붓 집기 끝 → (낮으면 수직 상승) → ① 위로 이동하며 붓을 수직으로 세움 → (높으면 이동 높이로 하강)
@@ -55,7 +55,7 @@ def tip_pose(x, y, z, angles):
 
 
 def painted_holes():
-    """칠할 구멍 [(이름, 자세)]: CELL_ORDER(step2 놓는 순서) 앞에서 BALLS 개 (2026-12-17 HMI)."""
+    """칠할 구멍 [(이름, 자세)]: CELL_ORDER(step2 놓는 순서) 앞에서 BALLS 개."""
     if not 1 <= config.BALLS <= len(config.CELL_ORDER):
         raise ValueError(f"칠할 칸 수는 1~{len(config.CELL_ORDER)}: {config.BALLS}")
     holes = dict(config.HOLES)

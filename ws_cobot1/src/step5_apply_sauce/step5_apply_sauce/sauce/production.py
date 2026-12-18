@@ -28,7 +28,7 @@ def move(robot, code, target, expected, tracker=None):
     """한 구간의 소요 시간과 실제 도착 관절각을 반환한다. 실패 시 재전송하지 않는다."""
     begin = time.monotonic()
     robot.start(code)
-    robot.wait_for_finish(target, tracker, timeout_sec=600)  # HMI STOP 이 길어도 실패로 끝나지 않게 120 → 600 (2026-12-17 HMI)
+    robot.wait_for_finish(target, tracker, timeout_sec=600)  # HMI STOP 으로 오래 멈춰도 실패로 끝나지 않게 넉넉히
     elapsed = time.monotonic() - begin
     joints, _ = checks.snapshot(robot, target)
     if math.dist(joints, expected) > 1:

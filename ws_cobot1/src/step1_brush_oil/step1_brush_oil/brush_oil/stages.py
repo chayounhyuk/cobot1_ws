@@ -61,18 +61,3 @@ def stages():
         (f"2. 붓 빼내기({pull}) · TCP/툴 무게 Brush · 2판 붓칠", paint_stage),
         ("3. 붓 반납 · 홈 복귀", return_stage),
     ]
-
-
-def all_steps():
-    """가상 재생용: 공정 전체 단계를 순서대로 한 목록으로 반환한다(그리퍼·TCP 단계 포함, 좌표는 단계별 TCP 기준)."""
-    steps = []
-    steps.extend(pick.approach_steps())
-    steps.extend(pick.open_steps())
-    steps.extend(pick.enter_steps())
-    steps.extend(pick.grip_steps())
-    steps.extend(pick.pull_out_steps())
-    steps.extend(paint.paint_steps())
-    steps.extend(put_back.plant_steps())
-    steps.extend(put_back.release_steps())
-    steps.extend(put_back.leave_steps())
-    return steps
