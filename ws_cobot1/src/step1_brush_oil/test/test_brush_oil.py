@@ -172,7 +172,7 @@ def test_settings_complete():
 
 def test_open_width_not_wider_than_grip_is_caught(monkeypatch):
     """여는 폭이 잡는 폭 이하이면 OPEN_WIDTH_MM을 미정으로 알리는지 확인한다."""
-    monkeypatch.setattr(config, "OPEN_WIDTH_MM", 12.0)
+    monkeypatch.setattr(config, "OPEN_WIDTH_MM", config.GRIP_WIDTH_MM)
     assert "OPEN_WIDTH_MM" in config.missing_settings()
 
 
