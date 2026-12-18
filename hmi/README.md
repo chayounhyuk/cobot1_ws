@@ -3,7 +3,7 @@
 두산 M0609 + OnRobot RG2 타코야키 조리 셀의 **운영자 HMI(PyQt5)**, **고객 키오스크 웹(React)**, **주문 DB(SQLite)** 입니다.
 로봇 동작 코드(`ws_cobot1/`)와 두산 드라이버(`ws_dsr/`)는 로봇팀 담당이며 이 폴더는 그 코드를 바꾸지 않습니다.
 
-- 이 폴더만으로 HMI PC 쪽 전체가 동작합니다. 로봇을 움직이는 공정 코드와 주문 러너는 브랜치 `feature/middle1`에 있습니다.
+- 이 폴더만으로 HMI PC 쪽 전체가 동작합니다. 로봇을 움직이는 공정 코드와 주문 러너는 `ws_cobot1/`(로봇팀)에 있습니다.
 - 2026-12-18 실기(REAL)에서 키오스크 주문 → 로봇 전체 공정 → HMI·주문 화면 진행 표시까지 두 PC 구성으로 확인했습니다.
 
 ## 1. 시스템 구성
@@ -31,7 +31,7 @@
 | 웹 서버 + 주문 DB `server/demo-api.ts` | HMI PC, `127.0.0.1:5189` | 키오스크·주문 진행 화면, 주문·이벤트·알람 SQLite 저장, 공정 일정 계산 |
 | PyQt HMI `desktop/hmi.py` | HMI PC | 운영자 화면 (관제·간트·장비 제어·센서·알람·3D) |
 | 주문 릴레이 `scripts/kitchen_order_relay.py` | HMI PC | 새 주문 → ROS `/kitchen/order`, 로봇 진행 보고 → 주문 DB |
-| 주문 러너 `kitchen_order_runner.py` | 로봇 PC (`feature/middle1`) | 주문 1건마다 `ros2 launch takoyaki_scenario takoyaki.launch.py count:=<알> speed:=<속도>` 실행, 단계 시작·완료·실패 보고 |
+| 주문 러너 `ws_cobot1/scripts/kitchen_order_runner.py` | 로봇 PC | 주문 1건마다 `ros2 launch takoyaki_scenario takoyaki.launch.py count:=<알> speed:=<속도>` 실행, 단계 시작·완료·실패 보고 |
 
 주문 DB·웹 서버·브리지는 `127.0.0.1`에서만 열립니다. PC 간 통신은 ROS 2 토픽뿐입니다.
 
@@ -133,7 +133,7 @@ cd ~/cobot1_ws/hmi && python3 scripts/kitchen_order_relay.py
 ### 로봇 PC
 
 ```bash
-cd ~/cobot1_ws && git switch feature/middle1
+cd ~/cobot1_ws && git switch main
 source ~/cobot1_ws/ws_dsr/install/setup.bash
 cd ws_cobot1 && colcon build --symlink-install && source install/setup.bash
 python3 ~/cobot1_ws/ws_cobot1/scripts/kitchen_order_runner.py          # 연습: 실행할 명령만 출력
