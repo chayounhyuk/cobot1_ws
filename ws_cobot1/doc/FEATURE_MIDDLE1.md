@@ -75,7 +75,18 @@ ros2 launch takoyaki_scenario takoyaki.launch.py count:=1 speed:=50
 **잡기에 실패하면 시간 제한 없이 HMI 답을 기다립니다.** HMI PC의 HMI와 정지 브리지가 꺼져 있으면 계속 기다리기만 합니다.
 소스통과 가쓰오부시 통은 잡기 확인을 하지 않으니 눈으로 봐 주세요.
 
-이 브랜치에는 **웹 주문을 받는 프로그램이 들어 있지 않습니다.** 위의 `ros2 launch` 로 직접 실행하세요.
+키오스크 주문으로 실행하려면 `ws_cobot1/scripts/kitchen_order_runner.py` 를 씁니다 (2026-12-18 추가). 주문 1건마다 위의 `ros2 launch` 를 대신 켜고, 단계 진행을 HMI 로 보냅니다.
+
+```bash
+source ~/cobot1_ws/ws_dsr/install/setup.bash
+source ~/cobot1_ws/ws_cobot1/install/setup.bash
+ros2 topic list | grep kitchen                                  # HMI PC 릴레이의 /kitchen/order 가 보여야 함
+python3 ~/cobot1_ws/ws_cobot1/scripts/kitchen_order_runner.py         # 연습: 주문이 오면 실행할 명령만 출력, 로봇 안 움직임
+python3 ~/cobot1_ws/ws_cobot1/scripts/kitchen_order_runner.py --run 50  # 실제 실행: 주문마다 count:=<알 수> speed:=50
+```
+
+- HMI PC 에서 `KITCHEN_PROGRESS=robot ./run-real-hmi.sh` 와 `scripts/kitchen_order_relay.py` 가 켜져 있어야 주문이 옵니다.
+- 러너는 로봇을 움직이는 PC **한 대에서만** 켭니다. 러너를 켠 동안 `ros2 launch` 를 따로 치지 마세요.
 
 ## 6. 아직 남은 문제
 
