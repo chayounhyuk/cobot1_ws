@@ -1,0 +1,117 @@
+diff -ruN a/dsr_controller2/include/dsr_controller2/dsr_controller2.hpp b/dsr_controller2/include/dsr_controller2/dsr_controller2.hpp
+--- a/dsr_controller2/include/dsr_controller2/dsr_controller2.hpp
++++ b/dsr_controller2/include/dsr_controller2/dsr_controller2.hpp
+@@ -590,6 +590,8 @@
+ 
+   // We may need to distinguish the callback group based on the traits of the services.
+   rclcpp::CallbackGroup::SharedPtr cb_group_;
++  rclcpp::CallbackGroup::SharedPtr system_read_group_;
++  rclcpp::TimerBase::SharedPtr hmi_authority_timer_;
+ 
+   rclcpp::Subscription<dsr_msgs2::msg::AlterMotionStream>::SharedPtr   m_sub_alter_motion_stream;
+   rclcpp::Subscription<dsr_msgs2::msg::ServojStream>::SharedPtr        m_sub_servoj_stream;
+diff -ruN a/dsr_controller2/src/dsr_controller2.cpp b/dsr_controller2/src/dsr_controller2.cpp
+--- a/dsr_controller2/src/dsr_controller2.cpp
++++ b/dsr_controller2/src/dsr_controller2.cpp
+@@ -40,7 +40,11 @@
+ using config_type = controller_interface::interface_configuration_type;
+ using namespace DRAFramework;
+ 
++#include <atomic>
++#include <std_msgs/msg/int8.hpp>
+ extern void* get_drfl(const char* robot_name);
++extern std::atomic<int> hmi_pc_authority;
++extern void observe_hmi_authority(MONITORING_ACCESS_CONTROL event);
+ // Note: Drfl is now a per-instance member of RobotController (defined in header)
+ // This allows each controller instance (left/right) to have its own DRFL connection
+ 
+@@ -2385,6 +2389,18 @@
+   disconnect_pub_ = get_node()->create_publisher<dsr_msgs2::msg::RobotDisconnection>("robot_disconnection", 100);
+ 
+   cb_group_ = get_node()->create_callback_group(rclcpp::CallbackGroupType::MutuallyExclusive);
++  // The real-stop bridge checks the cached controller system while a synchronous move runs.
++  // Keep that read out of both the default motion group and the dedicated stop group.
++  system_read_group_ = get_node()->create_callback_group(rclcpp::CallbackGroupType::MutuallyExclusive);
++  auto authority = get_node()->create_publisher<std_msgs::msg::Int8>(
++      "~/pc_authority", rclcpp::SensorDataQoS().keep_last(1));
++  authority->on_activate();
++  hmi_authority_timer_ = get_node()->create_wall_timer(
++      std::chrono::milliseconds(250), [authority]() {
++          std_msgs::msg::Int8 sample;
++          sample.data = hmi_pc_authority.load();
++          authority->publish(sample);
++      });
+   // Subscription declarations
+   m_sub_alter_motion_stream           = get_node()->create_subscription<dsr_msgs2::msg::AlterMotionStream>(svc_prefix_ + "alter_motion_stream", 20, alter_cb);
+   m_sub_servoj_stream                 = get_node()->create_subscription<dsr_msgs2::msg::ServojStream>(svc_prefix_ + "servoj_stream", 20, servoj_cb);
+@@ -2402,7 +2418,9 @@
+   m_nh_srv_set_robot_mode             = get_node()->create_service<dsr_msgs2::srv::SetRobotMode>(svc_prefix_ + "system/set_robot_mode", set_robot_mode_cb);
+   m_nh_srv_get_robot_mode             = get_node()->create_service<dsr_msgs2::srv::GetRobotMode>(svc_prefix_ + "system/get_robot_mode", get_robot_mode_cb);     
+   m_nh_srv_set_robot_system           = get_node()->create_service<dsr_msgs2::srv::SetRobotSystem>(svc_prefix_ + "system/set_robot_system", set_robot_system_cb);         
+-  m_nh_srv_get_robot_system           = get_node()->create_service<dsr_msgs2::srv::GetRobotSystem>(svc_prefix_ + "system/get_robot_system", get_robot_system_cb);         
++  m_nh_srv_get_robot_system = get_node()->create_service<dsr_msgs2::srv::GetRobotSystem>(
++    svc_prefix_ + "system/get_robot_system", get_robot_system_cb,
++    rclcpp::ServicesQoS(), system_read_group_);
+   m_nh_srv_get_robot_state            = get_node()->create_service<dsr_msgs2::srv::GetRobotState>(svc_prefix_ + "system/get_robot_state", get_robot_state_cb);        
+   m_nh_srv_set_robot_speed_mode       = get_node()->create_service<dsr_msgs2::srv::SetRobotSpeedMode>(svc_prefix_ + "system/set_robot_speed_mode", set_robot_speed_mode_cb);    
+   m_nh_srv_get_robot_speed_mode       = get_node()->create_service<dsr_msgs2::srv::GetRobotSpeedMode>(svc_prefix_ + "system/get_robot_speed_mode", get_robot_speed_mode_cb);       
+@@ -2762,6 +2780,7 @@
+ 
+ controller_interface::CallbackReturn RobotController::on_deactivate(const rclcpp_lifecycle::State &)
+ {
++  hmi_authority_timer_.reset();
+   release_interfaces();
+ 
+   return CallbackReturn::SUCCESS;
+@@ -3113,6 +3132,7 @@
+     // Only work within 50msec
+ 
+     // cout << "[callback OnMonitoringAccessControlCB] eAccCtrl: " << eAccCtrl << endl;
++    observe_hmi_authority(eAccCtrl);
+     switch(eAccCtrl)
+     {
+     case MONITORING_ACCESS_CONTROL_REQUEST:
+@@ -3196,6 +3216,7 @@
+ }
+ 
+ void OnDisConnected(){
++    hmi_pc_authority.store(-1);
+ 	RCLCPP_ERROR(rclcpp::get_logger("dsr_controller2"),"Disconnected.. Please check out Ethernet Cable.. ");
+     // Ensure connection is closed
+     if(g_callback_drfl) {
+diff -ruN a/dsr_hardware2/src/dsr_hw_interface2.cpp b/dsr_hardware2/src/dsr_hw_interface2.cpp
+--- a/dsr_hardware2/src/dsr_hw_interface2.cpp
++++ b/dsr_hardware2/src/dsr_hw_interface2.cpp
+@@ -34,6 +34,7 @@
+ 
+ #include "dsr_hardware2/dsr_hw_interface2.h"
+ #include "dsr_hardware2/util.hpp"
++#include <atomic>
+ #include "ament_index_cpp/get_package_share_directory.hpp"
+ #include "../../dsr_common2/include/DRFLEx.h"
+ 
+@@ -52,6 +53,14 @@
+ std::mutex g_drfl_map_mutex;
+ CDRFLEx* g_active_drfl = nullptr;
+ 
++// One M0609 per driver process. Retain the initial grant across callback handoff.
++std::atomic<int> hmi_pc_authority{-1};
++void observe_hmi_authority(MONITORING_ACCESS_CONTROL event) {
++    if (event == MONITORING_ACCESS_CONTROL_GRANT) hmi_pc_authority.store(1);
++    if (event == MONITORING_ACCESS_CONTROL_LOSS) hmi_pc_authority.store(0);
++    if (event == MONITORING_ACCESS_CONTROL_DENY) hmi_pc_authority.store(-1);
++}
++
+ void* get_drfl(const char* robot_name = nullptr){
+     std::lock_guard<std::mutex> lock(g_drfl_map_mutex);
+ 
+@@ -197,7 +206,9 @@
+     static bool is_standby = false;
+     get_control_access = false;
+     is_standby = false;
++    hmi_pc_authority.store(-1);
+     m_Drfl.set_on_monitoring_access_control([](const MONITORING_ACCESS_CONTROL access) {
++        observe_hmi_authority(access);
+         RCLCPP_INFO(rclcpp::get_logger("dsr_hw_interface2"),"AUTHORITY : %s", to_str(access).c_str());
+         if(MONITORING_ACCESS_CONTROL_GRANT == access) {
+             RCLCPP_INFO(rclcpp::get_logger("dsr_hw_interface2"),"INITIAL AUTHORITY GRANTED !!!");

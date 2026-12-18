@@ -1,0 +1,652 @@
+* {
+  box-sizing: border-box;
+}
+html {
+  font-family:
+    "Pretendard", "Noto Sans KR", "Malgun Gothic", system-ui, sans-serif;
+  text-size-adjust: 100%;
+}
+body {
+  margin: 0;
+}
+button {
+  font: inherit;
+  cursor: pointer;
+}
+a {
+  color: inherit;
+  text-decoration: none;
+}
+button:disabled {
+  cursor: default;
+}
+button:focus-visible,
+a:focus-visible {
+  outline: 3px solid #2686e5;
+  outline-offset: 3px;
+}
+h1,
+h2,
+h3,
+p,
+ol {
+  margin: 0;
+}
+h1:focus {
+  outline: none;
+}
+svg {
+  flex: none;
+  vertical-align: middle;
+}
+/* 키오스크 공통 화면 구조 */
+.app {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+/* 고객 화면에서 공유하는 색상, 그림자와 배경 이미지 */
+.customer {
+  --ink: #2f211b;
+  --muted: #746259;
+  --panel: #fffaf3;
+  --border: #ead9c8;
+  --accent: #a32c21;
+  --accent-hover: #852117;
+  --shadow: 0 11px 36px #73350b13;
+  color: var(--ink);
+  background: #f8f0e2 url("./assets/kiosk-background.png") center top / 100%
+    100% no-repeat;
+}
+/* 주문과 주문 현황 화면의 상단 메뉴 */
+.header {
+  width: 100%;
+  color: #fff4e9;
+}
+.customer .header {
+  background: #80180e23;
+}
+.top {
+  max-width: 1520px;
+  margin: auto;
+  min-height: clamp(68px, 5.02vw, 97px);
+  padding: 10px clamp(20px, 4vw, 66px);
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 14px;
+}
+.brand {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  text-align: left;
+  min-width: max-content;
+  padding: 0;
+  justify-self: start;
+}
+.brandmark {
+  display: grid;
+  place-items: center;
+  width: 43px;
+  height: 43px;
+  background: #fff0db;
+  color: #802014;
+  border-radius: 13px;
+  font-size: 24px;
+}
+.brand strong {
+  display: block;
+  letter-spacing: 0.08em;
+  font-family: Georgia, serif;
+  font-size: 18px;
+}
+.brand small {
+  display: block;
+  font-size: 10px;
+  letter-spacing: 0.13em;
+  opacity: 0.8;
+  margin-top: 3px;
+}
+.tabs {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid #ffffff30;
+  background: #20070020;
+  border-radius: 11px;
+}
+/* 현재 경로와 일치하는 메뉴에는 on 클래스를 추가한다. */
+.nav-item {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  white-space: nowrap;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  border-radius: 7px;
+  padding: 8px 12px;
+}
+.nav-item:hover {
+  background: #ffffff17;
+}
+.nav-item.on {
+  background: #fff2e1;
+  color: #7d1b14;
+}
+/* 주문과 조회 화면의 본문 폭과 여백 */
+.customer-content {
+  width: min(100% - 64px, 1236px);
+  margin: 0 auto;
+  padding: clamp(36px, 5vw, 84px) 0 40px;
+  flex: 1;
+}
+/* 페이지 제목과 우측 동작 버튼 */
+.heading {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 25px;
+}
+.heading h1 {
+  font-size: clamp(31px, 3.3vw, 58px);
+  line-height: 1.15;
+  letter-spacing: -0.065em;
+  font-weight: 850;
+}
+.customer .heading h1 {
+  font-family:
+    "Noto Serif KR", "Nanum Myeongjo", "AppleMyungjo", Georgia, serif;
+  color: #341e16;
+}
+.heading p {
+  color: var(--muted);
+  font-size: clamp(13px, 1.25vw, 17px);
+  margin-top: 10px;
+  line-height: 1.6;
+}
+/* 주문 접수, 수량 조절, 화면 이동에 사용하는 공통 버튼 */
+.btn {
+  border: 1px solid transparent;
+  border-radius: 10px;
+  padding: 10px 14px;
+  min-height: 42px;
+  display: inline-flex;
+  gap: 7px;
+  align-items: center;
+  justify-content: center;
+  line-height: 1.25;
+  font-weight: 750;
+  font-size: 14px;
+  color: var(--ink);
+  background: var(--panel);
+  white-space: nowrap;
+}
+.btn:hover {
+  filter: brightness(0.97);
+}
+.btn.primary {
+  background: var(--accent);
+  color: #fff;
+  border-color: var(--accent);
+}
+.btn.primary:hover {
+  background: var(--accent-hover);
+}
+.btn.outline,
+.btn.step {
+  border-color: var(--border);
+}
+/* "메뉴로 돌아가기" 등 outline 버튼의 진한 테두리 (예전에 Tailwind .outline 이 주던 모양 유지) */
+.btn.outline {
+  outline-style: solid;
+}
+.btn.wide {
+  width: 100%;
+}
+.btn:disabled {
+  opacity: 0.5;
+  filter: none;
+}
+.btn.step {
+  width: 39px;
+  padding: 0;
+  font-size: 21px;
+}
+.actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+/* 주문서와 주문 내역 카드의 공통 배경 및 테두리 */
+.paper {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 17px;
+  box-shadow: var(--shadow);
+}
+.paper h2 {
+  font-size: 18px;
+  letter-spacing: -0.035em;
+}
+/* 메뉴 사진과 주문서가 함께 표시되는 주문 화면 */
+.customer-content.kiosk {
+  display: grid;
+  align-items: center;
+  padding-block: clamp(28px, 6vh, 80px);
+}
+.kiosk-grid {
+  display: grid;
+  grid-template-columns: 1.1fr 1fr;
+  overflow: hidden;
+}
+/* 메뉴 이미지와 장식 문구 */
+.menupic {
+  isolation: isolate;
+  display: grid;
+  place-items: center;
+  position: relative;
+  overflow: hidden;
+  background: radial-gradient(ellipse at 50% 65%, #c95938, #89271d 78%);
+}
+.menupic::before,
+.menupic::after {
+  content: "";
+  width: 72%;
+  aspect-ratio: 1;
+  position: absolute;
+  z-index: -1;
+  border: 1px solid #ffffff43;
+  border-radius: 50%;
+}
+.menupic::after {
+  width: 86%;
+  border-color: #ffffff22;
+}
+.menupic span {
+  position: absolute;
+  top: 7%;
+  left: 6%;
+  writing-mode: vertical-rl;
+  color: #fff1cf;
+  font: 600 clamp(16px, 1.5vw, 26px) serif;
+  letter-spacing: 0.2em;
+}
+.menupic img {
+  width: 80%;
+  position: absolute;
+  height: 85%;
+  object-fit: contain;
+  filter: drop-shadow(0 16px 16px #3f130d69);
+}
+/* 메뉴 설명, 수량 선택, 주문 금액을 담는 주문서 */
+.order-details {
+  padding: clamp(24px, 3.6vw, 56px);
+}
+.serving,
+.quantity-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 18px;
+  font-weight: 700;
+}
+.serving span {
+  color: var(--accent);
+  font-size: 16px;
+}
+.quantity-row {
+  border-top: 1px solid var(--border);
+  margin-top: 24px;
+  padding: 24px 0;
+}
+.quantity-row small {
+  display: block;
+  margin-top: 4px;
+  color: var(--muted);
+  font-weight: 400;
+  font-size: 13px;
+}
+/* 수량 감소 버튼, 현재 수량과 증가 버튼 */
+.stepper {
+  display: flex;
+  align-items: center;
+}
+.stepper .btn.step {
+  width: 48px;
+  min-height: 48px;
+  font-size: 25px;
+}
+.stepper output {
+  width: 56px;
+  text-align: center;
+  font-size: 23px;
+  font-weight: 850;
+}
+.order-details .btn.primary {
+  min-height: 60px;
+  font-size: 19px;
+  margin-top: 12px;
+}
+.title-icon {
+  display: grid;
+  place-items: center;
+  border-radius: 11px;
+  height: 39px;
+  width: 39px;
+  background: #f7e5d8;
+  color: var(--accent);
+}
+/* 선택한 수량에 따른 결제 예정 금액 */
+.total {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-top: 1px solid var(--border);
+  padding: 13px 0;
+  font-size: 14px;
+}
+.total strong {
+  font-size: 25px;
+  color: var(--accent);
+  letter-spacing: -0.05em;
+}
+/* 주문 접수 실패 안내 */
+.notice {
+  font-size: 12px;
+  color: #80441c;
+  margin: 9px 0;
+}
+/* 화면 하단의 브랜드 표시 */
+.footer {
+  width: min(100% - 64px, 1372px);
+  margin: 0 auto;
+  padding: 14px 0 17px;
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 11px;
+  color: var(--muted);
+  font-weight: 650;
+}
+.footer .footer-brand {
+  letter-spacing: 0.08em;
+  font-family: Georgia, serif;
+}
+/* 주문 요약과 조리 단계를 나란히 배치하는 영역 */
+.order-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+.order-hero,
+.steps {
+  padding: 20px;
+}
+/* 고객이 조회에 사용하는 주문번호와 상태 표시 */
+.order-id {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  align-items: start;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--border);
+}
+.order-id small {
+  display: block;
+  color: var(--muted);
+  margin-bottom: 4px;
+}
+.order-id strong {
+  font-size: 28px;
+  letter-spacing: -0.025em;
+  font-variant-numeric: tabular-nums;
+}
+/* 조리 상태에 따른 안내와 주문 내역 */
+.order-main {
+  text-align: center;
+  padding: 18px 0;
+}
+.order-symbol {
+  width: 67px;
+  height: 67px;
+  border-radius: 50%;
+  background: #f6e2d4;
+  color: #962e20;
+  display: grid;
+  place-items: center;
+  margin: 0 auto 9px;
+}
+.order-main h2 {
+  font-size: clamp(19px, 2.15vw, 29px);
+}
+.order-main p {
+  color: var(--muted);
+  margin-top: 7px;
+  font-size: 14px;
+}
+.steps h2 {
+  margin-bottom: 12px;
+}
+/* 작업별 조리 단계 목록 */
+.job-steps + .job-steps {
+  margin-top: 16px;
+}
+.job-steps h3 {
+  font-size: 14px;
+  padding-bottom: 6px;
+}
+.job-steps h3 small {
+  color: var(--muted);
+  font-weight: 500;
+  margin-left: 4px;
+}
+.job-steps ol {
+  list-style: none;
+  padding: 0;
+}
+.job-steps li {
+  display: grid;
+  grid-template-columns: 26px 1fr auto;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 0;
+  border-top: 1px solid var(--border);
+  font-size: 13px;
+}
+/* 대기 단계에는 번호를, 완료 단계에는 체크 표시를 넣는다. */
+.stepnum {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  width: 23px;
+  height: 23px;
+  background: #efe5d8;
+  color: var(--muted);
+  font-size: 11px;
+}
+.job-steps .finished .stepnum {
+  color: #14623f;
+  background: #e1f1e3;
+}
+.job-steps .current .stepnum {
+  color: white;
+  background: var(--accent);
+}
+/* 주문 조회 전 또는 일치하는 주문이 없을 때의 안내 */
+.empty-view {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  text-align: center;
+  padding: 34px 14px;
+}
+.empty-view p {
+  color: var(--muted);
+  font-size: 14px;
+}
+/* 주문 상태에 따라 완료, 대기 및 조리 중, 중지 색상을 구분한다. */
+.flag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+  font-size: 11px;
+  font-weight: 800;
+  border-radius: 30px;
+  padding: 4px 7px;
+  background: #edf2fd;
+  color: #214e84;
+}
+.flag i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+  flex: none;
+}
+.flag.done {
+  background: #e4f3ea;
+  color: #19604a;
+}
+.flag.warn {
+  background: #faebca;
+  color: #805018;
+}
+.flag.error {
+  background: #f9e1e1;
+  color: #872a36;
+}
+@media (max-width: 1100px) {
+  .customer {
+    background-size: auto 100%;
+    background-position: center top;
+  }
+  .customer .header {
+    background: #8d1e15f2;
+  }
+  .top {
+    padding-left: 20px;
+    padding-right: 20px;
+  }
+  .customer-content {
+    width: min(100% - 40px, 1000px);
+  }
+  .footer {
+    width: calc(100% - 40px);
+  }
+}
+@media (max-width: 720px) {
+  .top {
+    grid-template-columns: 1fr auto;
+    gap: 7px;
+    padding: 10px 15px;
+  }
+  .brand {
+    gap: 7px;
+  }
+  .brandmark {
+    width: 34px;
+    height: 34px;
+    font-size: 19px;
+  }
+  .brand strong {
+    font-size: 14px;
+  }
+  .brand small {
+    font-size: 9px;
+  }
+  .tabs {
+    grid-row: 2;
+    grid-column: 1/-1;
+    justify-content: center;
+  }
+  .nav-item {
+    flex: 1;
+    padding: 7px 5px;
+    font-size: 12px;
+  }
+  .customer-content {
+    width: calc(100% - 28px);
+    padding-top: 23px;
+  }
+  .heading {
+    align-items: flex-start;
+    flex-direction: column;
+    margin-bottom: 17px;
+    gap: 10px;
+  }
+  .heading h1 {
+    font-size: 31px;
+  }
+  .heading p {
+    margin-top: 5px;
+  }
+  .kiosk-grid {
+    grid-template-columns: 1fr;
+  }
+  .menupic {
+    height: clamp(155px, 28vh, 280px);
+  }
+  .order-details {
+    padding: 20px;
+  }
+  .order-details .heading {
+    margin-bottom: 14px;
+  }
+  .quantity-row {
+    margin-top: 16px;
+    padding: 16px 0;
+  }
+  .order-grid {
+    grid-template-columns: 1fr;
+  }
+  .order-grid {
+    gap: 12px;
+  }
+  .footer {
+    width: calc(100% - 28px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+  }
+}
+/* 주문번호 입력란과 조회 버튼 */
+.order-lookup {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 16px;
+  padding: 12px 16px;
+}
+.order-lookup label {
+  font-weight: 700;
+}
+.order-lookup input {
+  min-height: 44px;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--panel);
+  color: var(--ink);
+  font: inherit;
+}
+.order-lookup input {
+  width: min(10rem, 100%);
+}

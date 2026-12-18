@@ -1,0 +1,21 @@
+{
+  "defaultSpeed": 2,
+  "menus": {
+    "tako": {
+      "name": "타코야키",
+      "jp": "たこ焼き",
+      "price": 1500,
+      "detail": "겉은 바삭하고 속은 부드러운 타코야키 · 한 알씩 주문",
+      "options": ["오리지널"],
+      "recipe": [
+        { "name": "가스레인지 켜기", "duration": 6, "type": "arm" },
+        { "name": "기름 바르기", "duration": 8, "type": "arm" },
+        { "name": "타코야키 로딩", "duration": 8, "type": "arm" },
+        { "name": "타코야키 뒤집기", "duration": 8, "type": "arm" },
+        { "name": "플레이팅", "duration": 8, "type": "arm" },
+        { "name": "소스 바르기", "duration": 6, "type": "arm" },
+        { "name": "가스레인지 끄기", "duration": 6, "type": "arm" }
+      ]
+    }
+  }
+}

@@ -1,0 +1,18 @@
+<?xml version="1.0"?>
+<?xml-model href="http://download.ros.org/schema/package_format3.xsd" schematypens="http://www.w3.org/2001/XMLSchema"?>
+<package format="3">
+  <name>step6_turn_gas_on_off</name>
+  <version>0.0.0</version>
+  <description>Turn the gas burner on and off (Doosan M0609 + RG2)</description>
+  <maintainer email="maintainer@example.com">cha</maintainer>
+  <license>MIT</license>
+
+  <depend>rclpy</depend>
+  <depend>dsr_msgs2</depend>
+  <depend>dsr_common2</depend>
+  <depend>onrobot_rg_msgs</depend>
+
+  <export>
+    <build_type>ament_python</build_type>
+  </export>
+</package>

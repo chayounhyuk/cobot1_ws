@@ -1,0 +1,20 @@
+<?xml version="1.0"?>
+<package format="3">
+  <name>step5_apply_sauce</name>
+  <version>0.0.0</version>
+  <description>Step 5 소스 도포와 가쓰오부시 도포의 실물·가상 실행</description>
+  <maintainer email="maintainer@example.com">haji</maintainer>
+  <license>Apache-2.0</license>
+  <buildtool_depend>ament_python</buildtool_depend>
+  <exec_depend>dsr_msgs2</exec_depend>
+  <exec_depend>rclpy</exec_depend>
+  <exec_depend>robot_common</exec_depend>
+  <exec_depend>onrobot_rg_msgs</exec_depend>
+  <exec_depend>onrobot_rg_control</exec_depend>
+  <exec_depend>std_srvs</exec_depend>
+  <exec_depend>std_msgs</exec_depend>
+  <exec_depend>python3-scipy</exec_depend>
+  <export>
+    <build_type>ament_python</build_type>
+  </export>
+</package>

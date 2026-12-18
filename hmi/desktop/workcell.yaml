@@ -1,0 +1,632 @@
+# 작업환경 설정 · 장비 제어 3D 화면이 이 파일을 읽어서 그림 (PyQt 재시작하면 적용)
+# 좌표: 로봇 베이스 기준 mm (X 로봇 정면, Y 왼쪽, Z 위). 크기: mm. 색: [R, G, B]
+# source 표시: taught = 팀 교시값 · code = 통합 코드 값 · photo = 사진 추정 · assumed = 임시값
+#
+# 2026-12-17 통합 코드(main fa31459) 반영: code = 코드 좌표, code-xy / code-y = 그 축만 코드 값(나머지는 사진 추정).
+# at 이 null 인 장비는 위치를 몰라 그리지 않음 (화면에 "위치 미입력" 으로 표시).
+
+floor_z: -47.0          # 로봇 베이스 아래 테이블 면 높이
+
+balls:
+  count: 4
+  diameter: 30.0
+  # 공을 쥐었는지 = 손가락이 멈춘 폭 (RG2 실측). step2 는 28 mm 로 쥐라고 명령(GRIP_CMD 280):
+  # 빈손이면 28.0 까지 닫히고, 공(30 mm)을 쥐면 그보다 넓게 멈춤. RG2 '그립 감지' 신호가 오면 그것도 쥔 것.
+  # 실기 확인 전 값 → 공을 쥘 때 폭은 .data/rg2-grip.jsonl 에 기록되니 보고 맞출 것.
+  held_width: [28.6, 34.0]
+
+tray:                   # 타코야키 집는 자리 (공 중심 = 교시 TCP 점) · 사진: 레고 위 빨간 받침
+  source: taught        # cobot1_ws step2 takoyaki_taught_poses.json
+  color: [200, 40, 40]
+  holes:
+    - [565.99, -315.46, 79.67]
+    - [566.19, -283.45, 77.88]
+    - [566.39, -251.43, 76.09]
+    - [566.59, -219.42, 74.30]
+
+pan:                    # 타코야키 판 = 보라색 4구 틀 (스티로폼 받침 위, 나무 꼬치 기둥)
+  source: taught
+  color: [176, 150, 225]
+  holes:
+    - [379.89, -92.09, 186.14]
+    - [412.70, -91.78, 186.57]
+    - [379.65, -58.88, 186.99]
+    - [413.31, -57.68, 186.25]
+  # holes = step2 가 공을 놓을 때 손(TCP) 위치. 공은 그보다 아래 컵에 앉음 →
+  # cells = 공이 앉은 중심: step3 접촉점 + 송곳 축 15 mm 와 step4 찍기 자세의 평균 (A, B, C, D 순서)
+  cells:
+    - [378.7, -84.7, 148.0]
+    - [412.2, -86.0, 148.0]
+    - [379.5, -55.2, 148.0]
+    - [413.6, -54.4, 148.0]
+  top: 138.0            # 보라 틀 윗면 (step1 붓 끝 교시 139~142)
+  oil_points:           # 붓 끝이 컵 가운데일 때 (step1 config.HOLES ④ ③ ① ② = A B C D)
+    - [379.98, -105.40, 141.90]
+    - [412.99, -104.22, 138.73]
+    - [380.60, -70.51, 139.59]
+    - [414.69, -69.39, 139.08]
+
+pan2:                   # 두 번째 보라색 4구 틀 (T2) · 지금 시나리오는 T1 만 씀
+  source: code          # step2 takoyaki_taught_poses.json place 4~7
+  holes:
+    - [388.77, 68.72, 188.72]
+    - [419.95, 68.76, 191.07]
+    - [389.88, 103.17, 189.55]
+    - [422.47, 100.58, 189.48]
+
+gas_knob:               # 가스레인지 = 뒤집은 빨간 컵 + 위에 흰 스티로폼 손잡이 + 바닥판 눈금 (점화 ↔ 고화, 실제 불 없음)
+  source: taught        # step6 gas_knob.py
+  at: [405.56, -240.02, 167.3]
+  base_z: 132.0         # 컵 윗면 = 손잡이 아래 (사진 추정)
+  cup_bottom_z: -17.0   # 흰 바닥판 위
+  cup_bottom_d: 100     # 컵 아래 지름 (위로 갈수록 좁음, 사진 추정)
+  cup_top_d: 78
+  dial_start_deg: 0     # 꺼짐일 때 손잡이 방향 (step6 KNOB_OFF 손가락 방향) · 켜면 위에서 봐 시계 방향 90° = -Y 쪽
+
+plate:                  # 플레이팅 = 레고 벽 안 타코야키 종이 상자 (사진 추정)
+  source: code-y         # step4 BOX (송곳 끝 [746.8, -18.1, 84.5]) 기준
+  at: [774.0, -34.0, 17.0]   # 공이 떨어져 놓이는 자리 (빗 바로 뒤)
+  diameter: 0             # 접시 그림 없음 (상자만)
+
+# 추가 장비: shape 은 box(size = [X, Y, 높이]) 또는 cylinder(size = [지름, 높이]).
+# at = 바닥면 가운데 점. source photo = 2026-12-16 사진 8장 추정 (±5~10 cm) → 통합 코드 값으로 교체.
+items:
+  - id: base_board
+    name: 흰 스티로폼 바닥판
+    shape: box
+    at: [385, -37, -47]
+    size: [350, 690, 30]
+    color: [236, 238, 240]
+    source: photo
+  - id: pan_stand
+    name: 판 받침 (스티로폼)
+    shape: box
+    at: [417, 12, -17]
+    size: [230, 300, 137]   # 윗면 120 = 보라 틀 바닥
+    color: [244, 245, 247]
+    source: photo
+  - id: lego_plate
+    name: 레고 판
+    shape: box
+    at: [718.0, -5.0, 5.0]
+    size: [356, 750, 10]
+    color: [40, 140, 60]
+    source: photo
+  - id: lego_support
+    name: 레고 판 아래 받침 (스티로폼)
+    shape: box
+    at: [718, -5, -47]
+    size: [356, 750, 52]
+    color: [236, 238, 240]
+    source: photo
+  # 소스통 (IMG_5687~5690): 파란 레고 2단 받침 + 뒤 파랑 3단 기둥 + 옆 초록/파랑 작은 기둥.
+  # 병은 아래가 넓은 반투명 몸통 + 둥근 뚜껑 + 긴 노즐 (총 198 mm 실측)
+  - id: sauce_base_1
+    name: 소스통 받침 (파랑) 1단
+    shape: box
+    at: [595.7, 242.0, 15.0]
+    size: [64, 80, 19.2]
+    color: [30, 90, 200]
+    source: code-xy
+  - id: sauce_base_2
+    name: 소스통 받침 (파랑) 2단
+    shape: box
+    at: [595.7, 242.0, 34.2]
+    size: [64, 80, 19.2]
+    color: [30, 90, 200]
+    source: code-xy
+  - id: sauce_back_1
+    name: 소스통 뒤 기둥 (파랑) 1단
+    shape: box
+    at: [579.7, 186.0, 15.0]
+    size: [32, 32, 19.2]
+    color: [30, 90, 200]
+    source: code-xy
+  - id: sauce_back_2
+    name: 소스통 뒤 기둥 (파랑) 2단
+    shape: box
+    at: [579.7, 186.0, 34.2]
+    size: [32, 32, 19.2]
+    color: [30, 90, 200]
+    source: code-xy
+  - id: sauce_back_3
+    name: 소스통 뒤 기둥 (파랑) 3단
+    shape: box
+    at: [579.7, 186.0, 53.4]
+    size: [32, 32, 19.2]
+    color: [30, 90, 200]
+    source: code-xy
+  - id: sauce_side_1
+    name: 소스통 옆 작은 기둥 1단
+    shape: box
+    at: [643.7, 202.0, 15.0]
+    size: [32, 32, 19.2]
+    color: [30, 90, 200]
+    source: code-xy
+  - id: sauce_side_2
+    name: 소스통 옆 작은 기둥 2단
+    shape: box
+    at: [643.7, 202.0, 34.2]
+    size: [32, 32, 19.2]
+    color: [30, 130, 60]
+    source: code-xy
+  # 가쓰오부시통 (IMG_5688~5690): 레고 탑 아래부터 노랑 · 빨강/파랑 · 초록 · 파랑 (64×64) + 옆 1×2 기둥 6단
+  # (아래부터 초록·파랑·초록·노랑·빨강·빨강) + 앞 작은 파랑/초록. 통 = 자른 소스병(아래 넓음), 휴지 + 종이 조각, 125 mm 실측
+  - id: katsuo_tower_l_1
+    name: 가쓰오부시통 받침 왼쪽 1단
+    shape: box
+    at: [709.1, 222.4, 15.0]
+    size: [64, 32, 19.2]
+    color: [240, 200, 30]
+    source: code-xy
+  - id: katsuo_tower_l_2
+    name: 가쓰오부시통 받침 왼쪽 2단
+    shape: box
+    at: [709.1, 222.4, 34.2]
+    size: [64, 32, 19.2]
+    color: [200, 30, 35]
+    source: code-xy
+  - id: katsuo_tower_l_3
+    name: 가쓰오부시통 받침 왼쪽 3단
+    shape: box
+    at: [709.1, 222.4, 53.4]
+    size: [64, 32, 19.2]
+    color: [30, 130, 60]
+    source: code-xy
+  - id: katsuo_tower_l_4
+    name: 가쓰오부시통 받침 왼쪽 4단
+    shape: box
+    at: [709.1, 222.4, 72.6]
+    size: [64, 32, 19.2]
+    color: [30, 90, 200]
+    source: code-xy
+  - id: katsuo_tower_r_1
+    name: 가쓰오부시통 받침 오른쪽 1단
+    shape: box
+    at: [709.1, 254.4, 15.0]
+    size: [64, 32, 19.2]
+    color: [240, 200, 30]
+    source: code-xy
+  - id: katsuo_tower_r_2
+    name: 가쓰오부시통 받침 오른쪽 2단
+    shape: box
+    at: [709.1, 254.4, 34.2]
+    size: [64, 32, 19.2]
+    color: [30, 90, 200]
+    source: code-xy
+  - id: katsuo_tower_r_3
+    name: 가쓰오부시통 받침 오른쪽 3단
+    shape: box
+    at: [709.1, 254.4, 53.4]
+    size: [64, 32, 19.2]
+    color: [30, 130, 60]
+    source: code-xy
+  - id: katsuo_tower_r_4
+    name: 가쓰오부시통 받침 오른쪽 4단
+    shape: box
+    at: [709.1, 254.4, 72.6]
+    size: [64, 32, 19.2]
+    color: [30, 90, 200]
+    source: code-xy
+  - id: katsuo_column_1
+    name: 가쓰오부시통 옆 기둥 1단
+    shape: box
+    at: [725.1, 182.4, 15.0]
+    size: [32, 16, 19.2]
+    color: [30, 130, 60]
+    source: code-xy
+  - id: katsuo_column_2
+    name: 가쓰오부시통 옆 기둥 2단
+    shape: box
+    at: [725.1, 182.4, 34.2]
+    size: [32, 16, 19.2]
+    color: [30, 90, 200]
+    source: code-xy
+  - id: katsuo_column_3
+    name: 가쓰오부시통 옆 기둥 3단
+    shape: box
+    at: [725.1, 182.4, 53.4]
+    size: [32, 16, 19.2]
+    color: [30, 130, 60]
+    source: code-xy
+  - id: katsuo_column_4
+    name: 가쓰오부시통 옆 기둥 4단
+    shape: box
+    at: [725.1, 182.4, 72.6]
+    size: [32, 16, 19.2]
+    color: [240, 200, 30]
+    source: code-xy
+  - id: katsuo_column_5
+    name: 가쓰오부시통 옆 기둥 5단
+    shape: box
+    at: [725.1, 182.4, 91.8]
+    size: [32, 16, 19.2]
+    color: [200, 30, 35]
+    source: code-xy
+  - id: katsuo_column_6
+    name: 가쓰오부시통 옆 기둥 6단
+    shape: box
+    at: [725.1, 182.4, 111.0]
+    size: [32, 16, 19.2]
+    color: [200, 30, 35]
+    source: code-xy
+  - id: katsuo_front_1
+    name: 가쓰오부시통 앞 작은 기둥 1단
+    shape: box
+    at: [661.1, 214.4, 15.0]
+    size: [32, 16, 19.2]
+    color: [30, 90, 200]
+    source: code-xy
+  - id: katsuo_front_2
+    name: 가쓰오부시통 앞 작은 기둥 2단
+    shape: box
+    at: [661.1, 214.4, 34.2]
+    size: [32, 16, 19.2]
+    color: [30, 130, 60]
+    source: code-xy
+  - id: katsuo_front_3
+    name: 가쓰오부시통 앞 작은 기둥 3단
+    shape: box
+    at: [661.1, 214.4, 53.4]
+    size: [32, 16, 19.2]
+    color: [30, 130, 60]
+    source: code-xy
+  # 타코야키 상자 (플레이팅): 흰 종이 상자 뚜껑 열림(빨간 겉면이 +X 쪽에 세워짐) + 세 면 레고 벽 (사진)
+  - id: tako_box_floor
+    name: 타코야키 상자 바닥
+    shape: box
+    at: [790.0, -19.0, 15.0]
+    size: [120, 190, 2]
+    color: [250, 250, 248]
+    source: code-y
+  - id: tako_box_wall_w
+    name: 타코야키 상자 벽 (로봇 쪽)
+    shape: box
+    at: [731.0, -19.0, 17.0]
+    size: [3, 190, 45]
+    color: [250, 250, 248]
+    source: code-y
+  - id: tako_box_wall_e
+    name: 타코야키 상자 벽 (뚜껑 쪽)
+    shape: box
+    at: [849.0, -19.0, 17.0]
+    size: [3, 190, 45]
+    color: [250, 250, 248]
+    source: code-y
+  - id: tako_box_wall_n
+    name: 타코야키 상자 벽 (+Y)
+    shape: box
+    at: [790.0, 75.0, 17.0]
+    size: [120, 3, 45]
+    color: [250, 250, 248]
+    source: code-y
+  - id: tako_box_wall_s
+    name: 타코야키 상자 벽 (-Y)
+    shape: box
+    at: [790.0, -113.0, 17.0]
+    size: [120, 3, 45]
+    color: [250, 250, 248]
+    source: code-y
+  - id: tako_box_lid_in
+    name: 타코야키 상자 뚜껑 안쪽 (열려서 세워짐)
+    shape: box
+    at: [853.0, -19.0, 60.0]
+    size: [3, 190, 115]
+    color: [250, 250, 248]
+    alpha: 70            # 뒤가 보이게 반투명
+    source: code-y
+  - id: tako_box_lid_out
+    name: 타코야키 상자 뚜껑 겉면 (빨강, TAKO YAKI)
+    shape: box
+    at: [856.0, -19.0, 60.0]
+    size: [3, 190, 115]
+    color: [205, 40, 40]
+    alpha: 90            # 뒤가 보이게 반투명
+    source: code-y
+  - id: tako_box_flake1
+    name: 상자 안 가쓰오부시 조각
+    shape: box
+    at: [760.0, 31.0, 17.0]
+    size: [10, 10, 1]
+    color: [245, 140, 40]
+    source: code-y
+    when: flakes          # 가쓰오부시를 뿌린 뒤에 보임
+  - id: tako_box_flake2
+    name: 상자 안 가쓰오부시 조각
+    shape: box
+    at: [805.0, -49.0, 17.0]
+    size: [9, 9, 1]
+    color: [250, 170, 60]
+    source: code-y
+    when: flakes          # 가쓰오부시를 뿌린 뒤에 보임
+  - id: tako_box_flake3
+    name: 상자 안 가쓰오부시 조각
+    shape: box
+    at: [770.0, -84.0, 17.0]
+    size: [8, 8, 1]
+    color: [245, 120, 40]
+    source: code-y
+    when: flakes          # 가쓰오부시를 뿌린 뒤에 보임
+  # 상자 앞(로봇 쪽) 레고 벽 = 공 빼기 빗 (IMG_5686): 듀플로 14칸(16 mm) × 4단(19.2 mm).
+  # 3·4단에 1칸 폭 빨간 손가락 3개가 1칸(16 mm) 틈을 두고 섬 → 송곳 바늘은 틈으로, 공(30 mm)은 걸려서 상자로 떨어짐.
+  - id: front_a_low
+    name: 앞벽 초록 (1~2단)
+    shape: box
+    at: [712.0, 86.0, 15.0]
+    size: [32, 32.0, 38.4]
+    color: [30, 130, 60]
+    source: code-y
+  - id: front_a_top
+    name: 앞벽 파랑 (3단)
+    shape: box
+    at: [712.0, 86.0, 53.4]
+    size: [32, 32.0, 19.2]
+    color: [30, 90, 200]
+    source: code-y
+  - id: front_b
+    name: 앞벽 파랑 기둥 (1~3단)
+    shape: box
+    at: [712.0, 54.0, 15.0]
+    size: [32, 32.0, 57.6]
+    color: [30, 90, 200]
+    source: code-y
+  - id: front_mid_row1
+    name: 앞벽 빨강 (1단)
+    shape: box
+    at: [712.0, -2.0, 15.0]
+    size: [32, 80.0, 19.2]
+    color: [200, 30, 35]
+    source: code-y
+  - id: front_mid_row2
+    name: 앞벽 초록 (2단)
+    shape: box
+    at: [712.0, 6.0, 34.2]
+    size: [32, 64.0, 19.2]
+    color: [30, 130, 60]
+    source: code-y
+  - id: front_finger3_base
+    name: 빨간 손가락 3 아래 (2단)
+    shape: box
+    at: [712.0, -34.0, 34.2]
+    size: [32, 16.0, 19.2]
+    color: [200, 30, 35]
+    source: code-y
+  - id: strip_finger1
+    name: 공 빼기 빨간 손가락 1
+    shape: box
+    at: [712.0, 30.0, 53.4]
+    size: [32, 16.0, 38.4]
+    color: [200, 30, 35]
+    source: code-y
+  - id: strip_finger2
+    name: 공 빼기 빨간 손가락 2
+    shape: box
+    at: [712.0, -2.0, 53.4]
+    size: [32, 16.0, 38.4]
+    color: [200, 30, 35]
+    source: code-y
+  - id: strip_finger3
+    name: 공 빼기 빨간 손가락 3
+    shape: box
+    at: [712.0, -34.0, 53.4]
+    size: [32, 16.0, 38.4]
+    color: [200, 30, 35]
+    source: code-y
+  - id: front_c_low
+    name: 앞벽 초록 (1~2단)
+    shape: box
+    at: [712.0, -82.0, 15.0]
+    size: [32, 80.0, 38.4]
+    color: [30, 130, 60]
+    source: code-y
+  - id: front_c_red
+    name: 앞벽 빨강 넓은 블록 (3~4단)
+    shape: box
+    at: [712.0, -58.0, 53.4]
+    size: [32, 32.0, 38.4]
+    color: [200, 30, 35]
+    source: code-y
+  - id: front_c_blue
+    name: 앞벽 파랑 (3~4단)
+    shape: box
+    at: [712.0, -90.0, 53.4]
+    size: [32, 32.0, 38.4]
+    color: [30, 90, 200]
+    source: code-y
+  - id: red_bar_front
+    name: 빨간 레고 막대 (상자 앞 바닥, 용도 확인 필요)
+    shape: box
+    at: [626.0, -189.0, 15.0]
+    size: [32, 150, 19]
+    color: [200, 30, 35]
+    source: photo
+  - id: tako_lego_n_yellow
+    name: 상자 레고 벽 (+Y 노랑)
+    shape: box
+    at: [745.0, 94.0, 15.0]
+    size: [32, 34, 58]
+    color: [240, 200, 30]
+    source: code-y
+  - id: tako_lego_n_blue
+    name: 상자 레고 벽 (+Y 파랑)
+    shape: box
+    at: [790.0, 94.0, 15.0]
+    size: [58, 34, 58]
+    color: [30, 90, 200]
+    source: code-y
+  - id: tako_lego_n_red
+    name: 상자 레고 벽 (+Y 빨강)
+    shape: box
+    at: [848.0, 94.0, 15.0]
+    size: [58, 34, 58]
+    color: [200, 30, 35]
+    source: code-y
+  - id: tako_lego_s_blue
+    name: 상자 레고 벽 (-Y 파랑)
+    shape: box
+    at: [730.0, -132.0, 15.0]
+    size: [60, 34, 58]
+    color: [30, 90, 200]
+    source: code-y
+  - id: tako_lego_s_green1
+    name: 상자 레고 벽 (-Y 초록)
+    shape: box
+    at: [784.0, -132.0, 15.0]
+    size: [46, 34, 40]
+    color: [30, 130, 60]
+    source: code-y
+  - id: tako_lego_s_yellow
+    name: 상자 레고 벽 (-Y 노랑)
+    shape: box
+    at: [828.0, -132.0, 15.0]
+    size: [42, 34, 30]
+    color: [240, 200, 30]
+    source: code-y
+  - id: tako_lego_s_green2
+    name: 상자 레고 벽 (-Y 초록)
+    shape: box
+    at: [828.0, -132.0, 45.0]
+    size: [42, 34, 20]
+    color: [30, 130, 60]
+    source: code-y
+  - id: tako_lego_s_blue2
+    name: 상자 레고 벽 (-Y 파랑)
+    shape: box
+    at: [872.0, -132.0, 15.0]
+    size: [46, 34, 40]
+    color: [30, 90, 200]
+    source: code-y
+  - id: brush_holder_top
+    name: 붓 거치대 (흰 바구니 윗면 · 고리)
+    shape: box
+    at: [300.7, 580.0, 406.2]   # 앞쪽(로봇 쪽) 70 mm 깎음·8 mm 올림: 붓을 올려 빼낼 때 꼬리가 안 닿게 (2026-12-17)
+    size: [300, 180, 10]
+    color: [238, 228, 200]
+    source: code
+  - id: brush_holder_back
+    name: 붓 거치대 (바구니 뒷면)
+    shape: box
+    at: [300.7, 664.9, 88.2]
+    size: [300, 10, 328]
+    color: [238, 228, 200]
+    source: code
+  - id: brush_holder_left
+    name: 붓 거치대 (바구니 옆면)
+    shape: box
+    at: [155.7, 580.0, 88.2]
+    size: [10, 180, 328]
+    color: [238, 228, 200]
+    alpha: 110            # 뒤가 보이게 반투명
+    source: code
+  - id: brush_holder_right
+    name: 붓 거치대 (바구니 옆면)
+    shape: box
+    at: [445.7, 580.0, 88.2]
+    size: [10, 180, 328]
+    color: [238, 228, 200]
+    alpha: 70            # 뒤가 보이게 반투명
+    source: code
+  - id: brush_parked
+    name: 붓 손잡이 (바구니 윗면 고리에 걸림)
+    tool: brush           # 그리퍼가 붓을 들면 사라짐
+    shape: box
+    at: [300.7, 544.9, 203.2]
+    size: [12, 25, 185]   # 실측: 고리 끝 ~ 솔 머리 시작 · 사진: 바구니 입구에서 옆면(얇은 쪽)이 보임 → 넓은 면이 Y 방향
+    color: [228, 214, 186]
+    source: code
+  - id: brush_parked_head
+    name: 붓 솔 (아래쪽)
+    tool: brush
+    shape: box
+    at: [300.7, 544.9, 113.2]
+    size: [8, 37, 90]     # 실측: 솔 머리 + 실리콘 솔 (넓은 면 Y 방향)
+    color: [214, 196, 160]
+    source: code
+  - id: brush_parked_grip
+    name: 붓 검은 테이프 (그리퍼가 잡는 곳)
+    tool: brush
+    shape: box
+    at: [300.7, 544.9, 228.2]
+    size: [14, 27, 30]    # 실측: 고리 끝에서 145 mm 가운데
+    color: [30, 30, 30]
+    source: code
+  - id: oil_cup
+    name: 기름통
+    shape: cylinder
+    at: null              # 사진에서 못 찾음
+    size: [70, 60]
+    color: [222, 186, 70]
+    source: assumed
+  # 손에 드는 물건: 놓인 모습 그대로 적음 (tools.yaml grip 자세로 손에 붙음)
+  - id: skewer_block
+    name: 송곳 손잡이 (갈색 블록)
+    tool: skewer
+    shape: box
+    at: [272.5, 223.5, 33.0]   # step3 P_GRIP · 그리퍼가 블록 가운데(z 62)를 잡음
+    size: [56, 45, 62]         # 실측 블록
+    color: [110, 70, 45]
+    source: code-xy
+  - id: skewer_wrap
+    name: 송곳 감은 부분
+    tool: skewer
+    shape: cylinder
+    at: [272.5, 223.5, 10.0]
+    size: [14, 23]
+    color: [200, 190, 140]
+    source: code-xy
+  - id: skewer_needle
+    name: 송곳 바늘 (끝 = Skewer TCP)
+    tool: skewer
+    shape: cone
+    at: [272.5, 223.5, -67.1]
+    size: [0.6, 3.4, 77.1]
+    color: [190, 190, 196]
+    source: code
+  - id: sauce_content
+    name: 소스통 안 소스
+    tool: sauce
+    shape: bottle
+    at: [595.7, 242.0, 55.4]
+    size: [60, 60, 30]
+    profile: [[0, 58], [6, 64], [30, 61]]
+    color: [96, 48, 22]
+    source: photo
+  - id: sauce_bottle
+    name: 소스통 (반투명, 아래가 넓고 위에 긴 노즐 · 총 198 mm 실측)
+    tool: sauce
+    shape: bottle
+    at: [595.7, 242.0, 53.4]
+    size: [70, 70, 198]
+    profile: [[0, 64], [6, 70], [40, 66], [42, 64.5], [60, 63.5], [62, 62], [100, 58], [112, 57], [114, 60], [120, 59], [128, 50], [134, 30], [137, 14], [198, 4]]
+    color: [214, 226, 238]
+    alpha: 120
+    source: code-xy
+  - id: katsuo_tissue
+    name: 가쓰오부시통 아래 휴지
+    tool: katsuo
+    shape: bottle
+    at: [709.1, 238.4, 93.8]
+    size: [64, 64, 30]
+    profile: [[0, 60], [6, 65], [30, 63]]
+    color: [246, 246, 246]
+    source: code-xy
+  - id: katsuo_flakes
+    name: 가쓰오부시 (주황·노랑 종이 조각)
+    tool: katsuo
+    shape: bottle
+    at: [709.1, 238.4, 123.8]
+    size: [62, 62, 50]
+    profile: [[0, 62], [50, 56]]
+    color: [244, 150, 70]
+    source: code-xy
+  - id: katsuo_bottle
+    name: 가쓰오부시통 (반투명, 입구 열림 · 125 mm 실측)
+    tool: katsuo
+    shape: bottle
+    at: [709.1, 238.4, 91.8]
+    size: [70, 70, 125]
+    profile: [[0, 64], [6, 70], [40, 66], [42, 64.5], [60, 63.5], [62, 62], [125, 58]]
+    open: true
+    color: [214, 226, 238]
+    alpha: 110
+    source: code-xy

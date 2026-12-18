@@ -24,9 +24,8 @@ api_keys.py
 # DART 시뮬레이터 VM (대용량)
 DartPlatform/
 
-# 두산 ROS2 패키지 (각자 git clone)
-ws_dsr/*
-!ws_dsr/.gitkeep
 
-# 프론트엔드 패키지
-node_modules/
+# 실행하면 생기는 파일 (경로 검사 저장, 힘·실행 기록)
+ws_cobot1/src/*/config/*preflight_cache.json
+ws_cobot1/src/step4_pack_to_box/logs/
+.pytest_cache/

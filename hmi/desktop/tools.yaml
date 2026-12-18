@@ -1,0 +1,72 @@
+# 도구·TCP 설정 · 장비 제어 3D 화면과 TCP 좌표 기준 표시가 이 파일을 읽음 (PyQt 재시작하면 적용)
+#
+# tcp   = 플랜지 기준 [x, y, z, A, B, C] (mm, °) · 두산 add_tcp 에 넣는 값과 같음. 모르면 null.
+# match = 컨트롤러가 알려주는 지금 TCP 이름 (get_current_tcp). 통합 코드의 add_tcp / set_tcp 이름을 적음.
+# grip  = 놓인 자리에서 잡는 자세. 물건 모양은 workcell.yaml 에 놓인 모습(tool: 이름)으로 한 번만 적고,
+#         3D 는 이 자세로 잡은 그대로 손에 붙여 움직임.
+#   pose = 잡을 때 그리퍼 TCP [x, y, z, A, B, C] · closed = 손가락 폭이 이 값(mm) 이하면 잡은 것
+#   needs_bit = RG2 그립 신호가 있어야 잡은 것 (고무병은 신호가 안 와서 없음) · tip_z = 놓였을 때 입구(노즐) 끝 높이
+#
+# 통합 코드를 받으면: 붓·송곳의 match 와 tcp 를 add_tcp 값으로 채우고 source 를 code 로.
+
+default: gripper        # TCP 이름이 비었거나 어디에도 안 맞을 때
+
+tools:
+  gripper:
+    name: 그리퍼
+    match: [GripperDA_v1]
+    tcp: [0, 0, 208.4, 0, 0, 0]       # 손가락을 닫았을 때 가운데
+    source: team
+
+  brush:
+    name: 붓
+    match: [Brush]                     # 펜던트 등록 이름 (step1 config.BRUSH_TCP)
+    tcp: [0, -128, 208.4, -90, 90, 0]  # step1 config.BRUSH_TCP_OFFSET (펜던트 등록값)
+    source: code
+    # 실측(자, 2026-12-16): 전체 275 mm, 고리 끝 → 검은 테이프 가운데 145 mm, 솔 머리 폭 37 mm, 솔 43 mm.
+    # 그리퍼는 검은 테이프를 잡고 붓은 손가락 사이를 가로로 지남(플랜지 Y 방향). 솔 끝 = 플랜지 -Y 128 mm (Brush TCP).
+    grip:                              # step1 config.BRUSH_GRIP, 실측 폭 12.3~12.6 (열림 30)
+      pose: [300.69, 544.88, 243.17, 93.90, 90.28, 91.07]
+      closed: 20
+      needs_bit: true
+
+  skewer:
+    name: 송곳
+    match: [Skewer]                    # 펜던트 등록 이름 (step3·step4)
+    tcp: [0, 0, 337.5, 0, 0, 0]        # step4 config: Skewer (0, 0, 337.5) 송곳 끝 (2026-12-16 송곳 교체)
+    source: code
+    # 실측(자): 갈색 블록 56 × 62 mm, 감은 부분 23 mm, 바늘 81 mm → 블록 아래끝~바늘 끝 166 mm.
+    # 그리퍼가 블록 윗부분을 잡고 바늘이 아래(플랜지 Z)로. 블록 윗면 ≈ 175 mm 추정.
+    grip:                              # step3 P_GRIP, 실측 폭 29.6 (열림 45)
+      pose: [272.47, 223.52, 62.02, 41.32, -178.57, 41.61]
+      closed: 36
+      needs_bit: true
+
+  sauce:
+    name: 소스통
+    match: []                          # 소스통은 TCP 없음 → 그리퍼 TCP 그대로
+    uses_tcp: gripper
+    source: team
+    # 실측(자): 전체 198 mm = 몸통 지름 약 60 × 135 mm + 노즐 63 mm. 사진처럼 세워 둔 병을 옆에서 잡음.
+    grip:                              # step5 sauce/box_140_config.GRIP, 실측 폭 34.5 (열림 66.8, 짜는 중 30~38)
+      pose: [595.70, 242.01, 129.25, 92.09, 90.0, 95.15]
+      closed: 45
+      tip_z: 251.4
+
+  katsuo:
+    name: 가쓰오부시통
+    match: []
+    uses_tcp: gripper
+    source: code
+    grip:                              # step5 katsuobushi/points.GRIP_TCP, 실측 폭 34.7
+      pose: [709.09, 238.35, 123.02, 77.80, 93.55, 91.17]
+      closed: 45
+      tip_z: 216.8
+
+# 공정 단계 → 손에 든 도구. TCP 이름으로 구분 안 되는 도구(소스통)는 이걸로 표시.
+# 단계 이름은 /kitchen/step 토픽(통합 코드) 또는 주문 공정 이름과 같아야 함.
+steps:
+  기름 바르기: brush
+  타코야키 뒤집기: skewer
+  플레이팅: skewer
+  소스 바르기: sauce
