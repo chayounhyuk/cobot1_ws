@@ -261,3 +261,70 @@ def test_virtual_solve_picks_nearest_turn():
     assert joints[5] == pytest.approx(175.0)
     with pytest.raises(SystemExit):
         virtual.solve(Robot([0.0, 0.0, 90.0, 0.0, 90.0, 150.0]), 2, flange, previous)
+
+
+def test_first_call_waits_once_per_service(monkeypatch):
+    """처음 쓰는 서비스는 1초 쉬고 첫 요청을 보낸다. 같은 서비스는 다시 쉬지 않는다 (2026-12-18 cha)."""
+    import sys
+    from types import SimpleNamespace
+    from unittest import mock
+    sleeps = []
+    monkeypatch.setattr(connection.time, "sleep", sleeps.append)
+    reply = SimpleNamespace(success=True)
+    future = mock.Mock(**{"done.return_value": True, "result.return_value": reply})
+    client = mock.Mock(**{"service_is_ready.return_value": True, "wait_for_service.return_value": True,
+                          "call_async.return_value": future})
+    node = mock.Mock(**{"create_client.return_value": client})
+    monkeypatch.setitem(sys.modules, "rclpy", mock.Mock())
+    monkeypatch.setitem(sys.modules, "dsr_msgs2", SimpleNamespace(srv=mock.Mock()))
+    robot = connection.RobotLink(node, "GripperDA_v1")
+    kind = mock.Mock()
+    for _ in range(3):
+        assert robot.call(kind, "system/get_robot_system") is reply
+    robot.call(kind, "system/get_robot_mode")
+    assert sleeps == [1.0, 1.0]
+
+
+def test_read_only_query_is_asked_again_but_commands_are_not(monkeypatch):
+    """읽기 전용 조회는 응답이 사라지면 최대 3번 다시 묻고, 동작 시작 같은 명령은 다시 보내지 않는다 (2026-12-18 cha)."""
+    import sys
+    from types import SimpleNamespace
+    from unittest import mock
+    monkeypatch.setattr(connection.time, "sleep", lambda s: None)
+    reply = SimpleNamespace(success=True)
+    lost = mock.Mock(**{"done.return_value": False})
+    ok = mock.Mock(**{"done.return_value": True, "result.return_value": reply})
+    client = mock.Mock(**{"service_is_ready.return_value": True, "wait_for_service.return_value": True})
+    node = mock.Mock(**{"create_client.return_value": client})
+    monkeypatch.setitem(sys.modules, "rclpy", mock.Mock())
+    monkeypatch.setitem(sys.modules, "dsr_msgs2", SimpleNamespace(srv=mock.Mock()))
+    robot = connection.RobotLink(node, "GripperDA_v1")
+    kind = mock.Mock()
+    client.call_async.side_effect = [lost, lost, ok]
+    assert robot.call(kind, "system/get_robot_system") is reply      # 두 번 사라져도 세 번째에 받음
+    client.call_async.side_effect = [lost, lost, lost]
+    with pytest.raises(SystemExit, match="3번"):
+        robot.call(kind, "drl/get_drl_state")
+    client.call_async.reset_mock()
+    client.call_async.side_effect = [lost, ok]
+    with pytest.raises(SystemExit):
+        robot.call(kind, "drl/drl_start", robot_system=0, code="x")   # 명령은 한 번만
+    assert client.call_async.call_count == 1
+
+
+def test_failure_before_motion_exits_3(monkeypatch):
+    """팔 이동 명령(DRL)을 보내기 전 실패면 종료 코드 3, 보낸 뒤 실패는 원래대로 (2026-12-18 cha)."""
+    monkeypatch.setattr(connection, "MOTION_SENT", False)
+
+    def comm_fail():
+        raise SystemExit("system/get_robot_system 응답 없음")
+    with pytest.raises(SystemExit) as caught:
+        connection.run_safely(comm_fail)
+    assert caught.value.code == 3
+    with pytest.raises(SystemExit) as caught:          # GO 미입력 같은 다른 코드는 그대로
+        connection.run_safely(lambda: (_ for _ in ()).throw(SystemExit(4)))
+    assert caught.value.code == 4
+    monkeypatch.setattr(connection, "MOTION_SENT", True)
+    with pytest.raises(SystemExit) as caught:
+        connection.run_safely(comm_fail)
+    assert caught.value.code == "system/get_robot_system 응답 없음"

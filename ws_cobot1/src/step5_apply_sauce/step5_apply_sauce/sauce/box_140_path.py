@@ -79,3 +79,18 @@ def drl(before, turn, goals, *, zigzag=False, acceleration=real_config.LINE_A):
         lines.append(line(real_path.normalized(goal), rotation_speed, acceleration))
         before = goal
     return "\n".join(lines)
+
+
+def spline_drl(before, goals):
+    """도포 사인파 경유점을 movesx 한 줄로 이어 멈춤 없이 지나간다 (2026-12-18 cha). 높이·자세는 바꾸지 않는다.
+
+    속도·가속도는 box_140_short.SINE_V / SINE_A (100 mm/s, 100 mm/s²). 실제 곡선은 제어기가 보간한다.
+    """
+    from .box_140_short import SINE_A, SINE_V
+    if not goals or len(goals) > 100:
+        raise ValueError("도포 경유점 수 오류 (1~100)")
+    for goal in goals:
+        if goal[2:] != before[2:]:
+            raise ValueError("도포 중 높이 또는 자세 변경")
+    rows = ["posx(" + ", ".join(f"{value:.6f}" for value in real_path.normalized(goal)) + ")" for goal in goals]
+    return f"movesx([{', '.join(rows)}], vel={SINE_V}, acc={SINE_A}, ref=DR_BASE)"

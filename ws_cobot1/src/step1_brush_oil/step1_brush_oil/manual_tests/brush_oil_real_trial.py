@@ -44,6 +44,12 @@ def main():
     cycle.print_plan()
     if not args.check and not args.execute:
         return
+    from robot_common.connection import run_safely
+    # 2026-12-18 cha: 팔 이동 명령을 보내기 전 실패(통신 등)면 종료 코드 3 → 연속 실행이 기다렸다가 다시 실행
+    run_safely(lambda: run(args))
+
+
+def run(args):
     node, robot = robot_link.connect("brush_oil_real")
     try:
         if args.check:
@@ -51,7 +57,7 @@ def main():
             print("실물 조회 완료 · 이동 없음")
         else:
             if not cycle.run_brush_oil(robot, confirm=not args.yes):
-                raise SystemExit(1)  # GO 를 입력하지 않음 (로봇은 움직이지 않음)
+                raise SystemExit(4)  # GO 를 입력하지 않음 (로봇은 움직이지 않음). 자동으로 다시 하지 않게 3 이 아닌 4
     finally:
         robot_link.disconnect(node)  # PC 쪽 통신 정리. 로봇 정지 명령이 아니다
 

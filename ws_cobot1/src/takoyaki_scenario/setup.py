@@ -20,4 +20,9 @@ setup(
     maintainer_email='dltn702600@gmail.com',
     description='Run the takoyaki steps in sequence (gas on, brush oil, place, flip, pack)',
     license='MIT',
+    entry_points={
+        'console_scripts': [
+            'wait_driver = takoyaki_scenario.wait_driver:main',
+        ],
+    },
 )

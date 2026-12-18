@@ -185,6 +185,7 @@ def main(args=None):
                 return future.result()
             client.remove_pending_request(future)
             log.warn(f"{what}: 5초 안에 응답 없음, 다시 보냄 ({attempt + 1}/3)")
+            time.sleep(1.0)  # 2026-12-18 cha: 바로 다시 보내면 밀린 드라이버에 요청만 더 쌓인다
         raise RuntimeError(f"{what}: 응답 없음 (bringup PC / 네트워크 설정 확인) - 움직이기 전에 중단")
 
     def set_mode(mode):
@@ -194,7 +195,7 @@ def main(args=None):
         for _ in range(20):
             if ctrl_call(DSR_ROBOT2._ros2_get_robot_mode, GetRobotMode.Request(), "운전 모드 조회").robot_mode == mode:
                 return
-            time.sleep(0.1)
+            time.sleep(0.25)
         raise RuntimeError(f"{name} 모드 전환 미확인")
 
     def setup_tool_tcp():
@@ -269,18 +270,22 @@ def main(args=None):
                     raise RuntimeError(f"목표 미도달 · 정지됨 - 그 자리에서 중단: {[round(v, 1) for v in target]}")
             else:
                 idle_since = None            # START 로 다시 움직이는 중
-            time.sleep(0.1)
+            time.sleep(0.25)  # 2026-12-18 cha: 0.1 → 0.25 (조회 2개씩, 드라이버에 몰리지 않게)
 
     # 2026-12-17 HMI: 도착을 기다리는 이동은 비동기(amovel/amovej)로 보낸다. 동기 이동은 끝날 때까지 드라이버를 붙잡아
     # 그동안 제어권·상태 신호와 HMI STOP(일시정지)까지 멈췄다 (가스 켜기 실기). 도착 확인은 wait_arrival 이 한다.
     # 도착을 기다리지 않는 순응제어 이동(arrive=False)만 예전처럼 동기로 보낸다.
+    motion_sent = [False]   # 2026-12-18 cha: 팔 이동 명령을 하나라도 보냈는지 (안 보냈으면 실패 시 종료 코드 3)
+
     def movel(pos, arrive=True, **kw):
+        motion_sent[0] = True
         if (amovel if arrive else _movel_raw)(pos, **kw) != 0:
             raise RuntimeError(f"직선 이동 실패 - 그 자리에서 중단: {[round(v, 1) for v in pos]}")
         if arrive:
             wait_arrival(list(pos), joint=False)
 
     def movej(pos, **kw):
+        motion_sent[0] = True
         if amovej(pos, **kw) != 0:
             raise RuntimeError(f"관절 이동 실패 - 그 자리에서 중단: {[round(v, 1) for v in pos]}")
         wait_arrival(list(pos), joint=True)
@@ -363,6 +368,7 @@ def main(args=None):
     except KeyboardInterrupt:
         log.info("중단됨")
         failed = True
+        motion_sent[0] = True   # 사람이 멈춘 것은 자동으로 다시 하지 않는다
     except RuntimeError as e:
         log.error(str(e))
         failed = True
@@ -377,7 +383,9 @@ def main(args=None):
             rclpy.shutdown()
     if failed:
         # 종료 코드 1: 연속 실행(launch)이 실패를 알고 다음 단계를 시작하지 않게 한다.
-        sys.exit(1)
+        # 종료 코드 3 (2026-12-18 cha): 팔을 움직이는 명령을 아직 하나도 보내지 않은 채 실패 (대개 드라이버 통신).
+        #   launch 가 드라이버 응답을 기다렸다가 이 단계를 처음부터 다시 실행한다 (다시 해도 안전).
+        sys.exit(1 if motion_sent[0] else 3)
 
 
 if __name__ == "__main__":

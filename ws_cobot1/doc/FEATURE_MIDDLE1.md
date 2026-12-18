@@ -88,6 +88,20 @@ python3 ~/cobot1_ws/ws_cobot1/scripts/kitchen_order_runner.py --run 50  # 실제
 - HMI PC 에서 `KITCHEN_PROGRESS=robot ./run-real-hmi.sh` 와 `scripts/kitchen_order_relay.py` 가 켜져 있어야 주문이 옵니다.
 - 러너는 로봇을 움직이는 PC **한 대에서만** 켭니다. 러너를 켠 동안 `ros2 launch` 를 따로 치지 마세요.
 
+## 5-1. 2026-12-18 추가 (차윤혁 PC 에서 주문 러너로 전체 성공. 단, "드라이버 요청 줄이기" 는 그 뒤 수정이라 실물 전)
+
+| 기능 | 내용 |
+|---|---|
+| 통신 끊김 대응 | 팔을 움직이기 **전** 통신 문제로 실패하면 단계가 종료 코드 3 으로 끝나고, launch 가 `wait_driver` 로 드라이버가 정상(자동 모드·대기·실행 중 DRL 없음)이 될 때까지 최대 180초 기다렸다가 **그 단계를 다시** 실행 (단계마다 최대 3번). 움직이는 도중 실패는 예전처럼 멈춤 |
+| 이어하기 | `ros2 launch takoyaki_scenario takoyaki.launch.py count:=2 from:=step4` 처럼 남은 단계만 (gas_on brush step2 step3 step4 sauce gas_off) |
+| 드라이버 요청 줄이기 | 드라이버는 요청을 한 줄로 처리해 몰리면 밀림 → 도착·상태 확인 간격 늘림, DRL 끝난 직후 0.5초 쉼, 응답 없을 때 1초 쉬고 다시 물음. 처음 쓰는 서비스는 1초 쉬고 첫 요청, 읽기 전용 조회는 응답 없으면 최대 3번 |
+| 소스 도포 | 지그재그 직선 7개 → **사인파** (X = 20·sin(6πt), Y = −70t) 경유점 49개를 `movesx` 한 줄로, 속도·가속도 100/100. 예전 꼭짓점을 그대로 지나고 멈춤 없음. 조이기는 진행 방향(70 mm) 기준, 경로 벗어남 허용 3 mm |
+| 통 뒤집기 | 소스통·가쓰오부시 통 뒤집기·되돌리기 120 °/s (가쓰오부시 되돌리기 = 통 세우기 movel 의 회전 속도도 같게) |
+| 소스 경로 검사 저장 | 기구학 답을 `step5_apply_sauce/config/kinematics_preflight_cache.json` 에 저장 (git 제외), 다음 주문부터 바로 시작. 실행마다 홈 정기구학 1번 대조, 다르면 버림 |
+
+드라이버가 멈추는 원인을 확인하려면 bringup 을 로그로 남겨 두세요:
+`ros2 launch m0609_rg2_bringup bringup.launch.py mode:=real host:=192.168.1.100 port:=12345 model:=m0609 2>&1 | tee ~/driver_$(date +%H%M).log`
+
 ## 6. 아직 남은 문제
 
 **드라이버가 가끔 멈춥니다.** 포장이나 소스 단계에서 동작이 끝나는 순간 드라이버가 응답하지 않은 적이 있습니다. 고친 것이 아니므로 다시 생길 수 있습니다.

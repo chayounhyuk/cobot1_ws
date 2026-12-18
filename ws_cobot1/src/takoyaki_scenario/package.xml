@@ -8,6 +8,8 @@
   <license>MIT</license>
 
   <exec_depend>launch</exec_depend>
+  <exec_depend>rclpy</exec_depend>
+  <exec_depend>dsr_msgs2</exec_depend>
   <exec_depend>step6_turn_gas_on_off</exec_depend>
   <exec_depend>step1_brush_oil</exec_depend>
   <exec_depend>step2_place_on_griddle</exec_depend>

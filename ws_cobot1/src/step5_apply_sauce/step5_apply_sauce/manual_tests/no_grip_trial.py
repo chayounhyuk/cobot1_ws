@@ -22,7 +22,9 @@ from ..runner import main as run_main
 
 def main():
     """NoGripHand 판정과 홈 복귀 뒤 재계산 생략(2026-12-16 실물 성공 설정)으로 실행한다."""
-    run_main(NoGripHand, __doc__, replan_after_home=False)
+    from robot_common.connection import run_safely
+    # 2026-12-18 cha: 팔 이동 명령을 보내기 전 실패(통신 등)면 종료 코드 3 → 연속 실행이 기다렸다가 다시 실행
+    run_safely(lambda: run_main(NoGripHand, __doc__, replan_after_home=False))
 
 
 if __name__ == "__main__":

@@ -38,22 +38,23 @@ class GripGuard:
         self.answer_cli = self.node.create_client(Trigger, ANSWER_SERVICE)
         self.pub = self.node.create_publisher(String, ALARM_TOPIC, 10)
         self._String, self._Trigger = String, Trigger
+        self._settled = set()
         self.log = (node or self.node).get_logger()
 
-    def _call(self, client, timeout=2.0):
-        import rclpy
+    def _call(self, client, timeout=2.0, tries=1):
+        from .connection import wait_reply
         if not client.wait_for_service(timeout_sec=timeout):
             return None
-        future = client.call_async(self._Trigger.Request())
-        rclpy.spin_until_future_complete(self.node, future, timeout_sec=timeout)
-        if not future.done() or future.result() is None:
-            client.remove_pending_request(future)
-            return None
-        return future.result()
+        if client not in self._settled:
+            # 2026-12-18 cha: 처음 쓰는 서비스는 1초 쉬고 첫 요청 (Discovery Server 첫 응답 유실 → 잡기 확인을 건너뛰지 않게)
+            time.sleep(1.0)
+            self._settled.add(client)
+        future = wait_reply(self.node, client, self._Trigger.Request(), timeout, tries)
+        return None if future is None else future.result()
 
     def read(self):
         """(동작 중, 잡음, 폭). 읽지 못하면 None."""
-        reply = self._call(self.status_cli)
+        reply = self._call(self.status_cli, tries=3)  # 2026-12-18 cha: 상태 조회는 읽기 전용이라 응답이 사라지면 다시 묻는다
         if reply is None or not reply.success:
             return None
         try:

@@ -8,7 +8,9 @@ import math
 import os
 
 from robot_common import checks, motion_settings as settings
+from robot_common.connection import READ_TRIES, wait_reply
 from robot_common.geometry import samples, verify
+from ..kinematics_cache import PROBE
 from . import points as k
 from .motion import finish_plan
 from ..sauce import approach as linear_path
@@ -36,20 +38,31 @@ KINEMATICS_TIMEOUT = 15.0
 class Robot(controller.SauceRobot):
     """기존 실물 서비스의 단일 제공자 검사와 시간 제한을 사용한다."""
 
+    kin_cache = None  # 2026-12-18 cha: 실물 실행에서 runner 가 KinematicsCache 를 넣는다 (테스트·가상은 None)
+
     def call(self, service, path, **fields):
+        """기구학 계산은 저장된 답이 있으면 그것을 쓰고, 없으면 제어기에 묻는다 (2026-12-18 cha, kinematics_cache)."""
+        cache = self.kin_cache
+        if cache is None:
+            return self.call_live(service, path, **fields)
+        return cache.lookup(
+            path, self.tcp, fields, lambda: self.call_live(service, path, **fields),
+            lambda: list(self.call_live(self.srv.Fkin, "motion/fkin", pos=list(PROBE), ref=0).conv_posx))
+
+    def call_live(self, service, path, **fields):
         """정·역기구학 조회만 한 요청의 응답을 더 기다린다. 다른 호출은 기존 설정을 쓴다."""
         if path not in ("motion/fkin", "motion/ikin"):
             return super().call(service, path, **fields)
-        import rclpy
         if path not in self.clients:
             self.clients[path] = self.node.create_client(service, path)
         client = self.clients[path]
         if not client.wait_for_service(timeout_sec=5) or self.node.count_services(client.srv_name) != 1:
             raise SystemExit(f"{path} 서비스 미발견 또는 중복")
-        future = client.call_async(service.Request(**fields))
-        rclpy.spin_until_future_complete(self.node, future, timeout_sec=KINEMATICS_TIMEOUT)
-        if not future.done():
-            raise SystemExit(f"{path} 응답 없음 · 조회 대기 한도 {KINEMATICS_TIMEOUT:g}초 · 자동 재시도 없음")
+        self.settle(path)  # 2026-12-18 cha: 처음 쓰는 서비스는 1초 쉬고 첫 요청 (Discovery Server 첫 응답 유실)
+        # 2026-12-18 cha: 기구학 계산은 읽기 전용이라 응답이 사라지면 다시 묻는다 (robot_common READ_TRIES 번)
+        future = wait_reply(self.node, client, service.Request(**fields), KINEMATICS_TIMEOUT, READ_TRIES)
+        if future is None:
+            raise SystemExit(f"{path} 응답 없음 · 조회 대기 한도 {KINEMATICS_TIMEOUT:g}초 × {READ_TRIES}번")
         reply = future.result()
         if not reply or not reply.success:
             raise SystemExit(f"{path} 요청 실패")
@@ -182,6 +195,12 @@ def drl(kind, target, joints, points, fast=False):
     # 소스통의 직선 목표 속도와 가속도를 공유한다. 빈 그리퍼 접근에만 접근 회전 속도를 쓴다.
     if kind in ("travel", "approach_line"):
         return box_140_path.travel_drl([real_path.normalized(target)])
+    if kind == "line" and points == "flip":
+        # 2026-12-18 cha: 통 세우기(되돌리기). TCP 위치는 유지하고 자세만 돌리는 movel 의 회전 속도·가속도를
+        # 뒤집기(FLIP_V / FLIP_A)와 같게. 직선 속도·가속도는 다른 직선과 같다.
+        values = ", ".join(f"{value:.6f}" for value in real_path.normalized(target))
+        return (f"movel(posx({values}), v=[{box_140_path.box.LINE_V}, {real_config.FLIP_V}], "
+                f"a=[{real_config.LINE_A}, {real_config.FLIP_A}], ref=DR_BASE)")
     if kind == "line":
         return box_140_path.line(real_path.normalized(target), settings.BASE_ROT_V)
     if kind in ("preopen", "hold", "open"):

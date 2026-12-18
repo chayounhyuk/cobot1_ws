@@ -258,7 +258,7 @@ def report_release(log, p):
 
 
 DRL_SETTLE = 1.0  # s, 앞 DRL 이 끝난 뒤 다음 DRL 을 보내기 전 쉬는 시간
-FORCE_SAMPLE_GAP = 0.05  # s, PC 힘 기록 간격 (예전 0 = 쉬지 않음)
+FORCE_SAMPLE_GAP = 0.15  # s, PC 힘 기록 간격 (예전 0 = 쉬지 않음, 0.05, 2026-12-18 cha 0.15: 초당 약 13번 × 2)
 _last_drl_end = -1e9
 
 
@@ -276,7 +276,7 @@ def run_drl(robot, code, log=None, phase=""):
     begin, last, playing = time.monotonic(), 0.0, False
     while True:
         now = time.monotonic()
-        if now - last >= 0.3:
+        if now - last >= 0.5:  # 2026-12-18 cha: DRL 상태 확인 0.3 → 0.5초
             last = now
             state = robot.call(robot.srv.GetDrlState, "drl/get_drl_state").drl_state
             if state == 0:
@@ -291,7 +291,7 @@ def run_drl(robot, code, log=None, phase=""):
             log.sample(phase)
             time.sleep(FORCE_SAMPLE_GAP)
         else:
-            time.sleep(0.1)
+            time.sleep(0.3)  # 2026-12-18 cha: 0.1 → 0.3
     _last_drl_end = time.monotonic()
     if not playing:
         raise SystemExit("실행 상태를 확인하지 못했습니다. DRL 시작 오류 가능")
@@ -494,7 +494,8 @@ def main(argv=None):
     if args.preview:
         preview([] if args.return_only else args.cells)
     else:
-        connect_and_run(args)
+        from step3_flip_with_awl.pick.runner import run_safely   # 2026-12-18 cha: 움직이기 전 실패면 종료 코드 3
+        run_safely(lambda: connect_and_run(args))
 
 
 if __name__ == "__main__":

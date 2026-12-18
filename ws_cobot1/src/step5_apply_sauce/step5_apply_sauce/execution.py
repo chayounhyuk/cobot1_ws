@@ -111,7 +111,10 @@ def cycle(robot, execute=False, change_tcp=False, hand_class=None, replan_after_
         home = controller.predict_home(robot, joints, pose, goals)
         plan = planning.CyclePlan(calc, P_HOME, home)
     else:
-        plan = planning.CyclePlan(calc, pose, joints)
+        # 2026-12-18 cha: 홈(관절 0.2도·TCP 1 mm 이내, controller.route 가 확인)이면 실측값 대신 정확한 홈 값으로 계획한다.
+        # 실측값은 실행마다 소수점 아래가 조금씩 달라 같은 경로라도 제어기에 새로 물어야 했다. 이렇게 하면 매번 같은
+        # 계산이 되어 저장된 기구학 답(kinematics_cache)을 그대로 쓴다. 홈 밖에서 시작할 때(위 goals)와 같은 방식.
+        plan = planning.CyclePlan(calc, P_HOME, list(HOME))
     controller.unchanged(robot, pose, joints)
     hand.check()
     if not plan.phases or plan.phases[0][0] != "open":

@@ -24,6 +24,11 @@ def main():
                         metavar="CELL", help=f"뒤집을 칸과 순서 (기본 {' '.join(c.ORDER)})")
     args = parser.parse_args()
 
+    from .pick.runner import run_safely
+    run_safely(lambda: run(args))
+
+
+def run(args):
     from .common.checks import check_environment
     from .pick.runner import submit
     from .roll.runner import connect

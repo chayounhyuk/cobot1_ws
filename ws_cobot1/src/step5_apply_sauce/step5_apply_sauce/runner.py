@@ -50,6 +50,9 @@ def main(hand_class, description, replan_after_home):
     node = rclpy.create_node("step5_real_trial", namespace="/dsr01/dsr_controller2")
     try:
         robot = flakes.Robot(node, config.GRIP_TCP)
+        # 2026-12-18 cha: 경로 검사의 기구학 답을 저장해 두고 다음 실행에서 다시 쓴다 (kinematics_cache.py)
+        from .kinematics_cache import KinematicsCache
+        robot.kin_cache = KinematicsCache()
         if args.run and (args.speed is not None or args.force is not None):
             prepare(robot, args.speed, args.force)
         execution.cycle(robot, args.run, args.change_tcp, hand_class, replan_after_home)

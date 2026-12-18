@@ -37,7 +37,7 @@ def normalized(pose):
 def drl(turn, goals):
     """J6 상대 회전 또는 Base 기준 직선 이동을 생성한다. 그리퍼 제어는 포함하지 않는다."""
     if turn:
-        return f"movej(posj(0,0,0,0,0,{turn}), v={c.FLIP_V}, a={c.FLIP_A}, mod=DR_MV_MOD_REL)"
+        return f"movej(posj(0,0,0,0,0,{turn}), v={c.SAUCE_FLIP_V}, a={c.SAUCE_FLIP_A}, mod=DR_MV_MOD_REL)"
     lines = []
     for goal in goals:
         values = ", ".join(f"{value:.6f}" for value in normalized(goal))

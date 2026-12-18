@@ -63,6 +63,11 @@ class ScenarioWatch:
             self.errors[child.group(1)] = child.group(2)
         for pattern, event in ((STARTED, 'start'), (DONE, 'done'), (FAILED, 'fail'), (DIED, 'fail')):
             match = pattern.search(line)
+            # 2026-12-18 cha: 종료 코드 3 = 팔을 움직이기 전 통신 문제. launch 가 드라이버를 기다렸다가 그 단계를
+            # 다시 실행하므로 실패가 아니다 (정말 포기하면 launch 가 "=== 단계 실패 (종료 코드 3) ===" 를 남긴다).
+            if match and pattern is DIED and match.group(2) == '3':
+                self.errors.pop(match.group(1), None)
+                continue
             if match and match.group(1) in SCENARIO_STEPS:
                 step = match.group(1)
                 reason = ''

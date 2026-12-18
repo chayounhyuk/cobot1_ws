@@ -1,18 +1,26 @@
-"""Base TCP를 지그재그 위에 투영해 RG2 요청 폭을 계산한다. 경로 길이와 좌표 단위는 mm다."""
+"""도포 중 Base TCP 의 진행 정도로 RG2 요청 폭을 계산한다 (2026-12-18 사인파: 진행 방향 거리 기준). 단위는 mm다."""
 import math
 import time
 
 from . import real_config as config
 
 
+# 2026-12-18 cha: 사인파 도포는 제어기가 경유점 사이를 곡선으로 보간하므로 경유점을 이은 선에서 조금 벗어날 수 있다.
+TRACK_TOL_MM = 3.0  # TCP 가 도포 경로(경유점을 이은 선)에서 이만큼 넘게 벗어나면 조임 중단 (예전 지그재그는 1 mm)
+
+
 class Stroke:
-    """지그재그 각 선분의 시작 거리와 전체 길이를 보관한다."""
+    """도포 경로의 진행 정도로 RG2 요청 폭을 정한다.
+
+    2026-12-18 cha: 진행 정도는 시작점 → 끝점 방향(Base -Y, 70 mm)으로 얼마나 왔는지로 잰다.
+    예전에는 지그재그 직선을 따라 간 길이로 쟀는데, 사인파는 실제 곡선이 경유점을 이은 선과 조금 달라
+    길이로 재면 흔들린다. 진행 방향 거리는 곡선 모양과 상관없이 0 → 70 mm 로 늘어난다.
+    """
 
     def __init__(self, start, goals):
-        """도포 하강점부터 마지막 직선까지의 누적 길이를 준비한다."""
+        """도포 하강점(start)부터 마지막 경유점까지의 선분과 진행 방향을 준비한다."""
         self.hold = round(config.profile("hold") * 10)
         self.squeeze = round(config.profile("squeeze") * 10)
-        self.length = 0.0
         self.lines = []
         a = start[:3]
         for goal in goals:
@@ -20,30 +28,31 @@ class Stroke:
             length = math.dist(a, b)
             if not math.isfinite(length) or length <= 0 or b[2] != start[2]:
                 raise ValueError("도포 직선 길이 또는 높이 오류")
-            self.lines.append((a, b, length, self.length))
-            self.length += length
+            self.lines.append((a, b, length))
             a = b
         if not self.lines:
             raise ValueError("도포 경로 없음")
+        self.origin = start[:3]
+        self.length = math.dist(start[:3], goals[-1][:3])   # 진행 방향 전체 거리 (지금 70 mm)
+        if self.length <= 0:
+            raise ValueError("도포 시작점과 끝점이 같음")
+        self.direction = [(goals[-1][i] - start[i]) / self.length for i in range(3)]
 
     def distance(self, xyz):
-        """현재 TCP에서 가장 가까운 선분 위의 점까지 진행한 거리를 계산한다."""
+        """현재 TCP 가 진행 방향으로 온 거리(mm, 0 ~ length). 경로에서 TRACK_TOL_MM 넘게 벗어나면 중단."""
         if len(xyz) != 3 or not all(math.isfinite(v) for v in xyz):
             raise SystemExit("TCP 좌표 오류")
         nearest = math.inf
-        progress = 0.0
-        for a, b, length, offset in self.lines:
+        for a, b, length in self.lines:
             delta = [b[i] - a[i] for i in range(3)]
             dot = sum((xyz[i] - a[i]) * delta[i] for i in range(3))
             fraction = min(1.0, max(0.0, dot / (length * length)))
             point = [a[i] + fraction * delta[i] for i in range(3)]
-            error = math.dist(xyz, point)
-            if error < nearest:
-                nearest = error
-                progress = offset + length * fraction
-        if nearest > 1.0:
-            raise SystemExit("TCP가 도포 경로에서 1 mm 넘게 벗어남")
-        return progress
+            nearest = min(nearest, math.dist(xyz, point))
+        if nearest > TRACK_TOL_MM:
+            raise SystemExit(f"TCP가 도포 경로에서 {TRACK_TOL_MM:g} mm 넘게 벗어남 ({nearest:.1f} mm)")
+        progress = sum((xyz[i] - self.origin[i]) * self.direction[i] for i in range(3))
+        return min(self.length, max(0.0, progress))
 
     def width(self, distance):
         """이동 거리 비율에 따라 요청 폭을 0.1 mm 단위 정수로 반환한다."""

@@ -142,7 +142,7 @@ class PickRobot:
         for _ in range(20):
             if self.get_mode() == mode:
                 return
-            time.sleep(0.1)
+            time.sleep(0.25)  # 2026-12-18 cha: 0.1 → 0.25
         raise SystemExit(f"운전 모드 {mode} 전환 미확인. 이동 없이 종료합니다.")
 
     def active_tool(self):
@@ -225,6 +225,8 @@ class PickRobot:
 
     def start(self, code):
         """실물 컨트롤러에 DRL을 한 번만 전송한다."""
+        global MOTION_SENT
+        MOTION_SENT = True   # 2026-12-18 cha: 응답이 없어도 이미 움직였을 수 있으므로 보내기 전에 표시
         # robot_system=0은 실제 로봇을 뜻한다.
         self.call(self.srv.DrlStart, "drl/drl_start", robot_system=0, code=code)
         print("시작 요청 승인. 컨트롤러 독립 실행 중")
@@ -257,6 +259,7 @@ class PickRobot:
                 if recorder:
                     recorder.end = time.monotonic()
                 print(f"시작 승인부터 정지 감지까지 약 {elapsed:.1f}초")
+                time.sleep(DRL_END_SETTLE)  # 2026-12-18 cha: 프로그램이 끝나는 순간 드라이버가 바쁘다. 잠깐 쉬고 위치를 읽는다
                 joints, pose = read_pose(self.call)
                 if not playing:
                     raise SystemExit("실행 상태를 확인하지 못했습니다. DRL 시작 오류 가능")
@@ -264,9 +267,13 @@ class PickRobot:
             if timeout_sec is not None and elapsed > timeout_sec:
                 raise SystemExit("상태 조회 시간 초과. 로봇이 계속 동작할 수 있습니다.")
             if recorder:
-                recorder.collect(0.1)
+                recorder.collect(POLL_SEC)
             else:
                 time.sleep(0.5)
+
+
+POLL_SEC = 0.3        # 2026-12-18 cha: DRL 실행 중 조회 간격 (예전 0.1). 드라이버는 요청을 한 줄로 처리해서 몰리면 밀린다
+DRL_END_SETTLE = 0.5  # 2026-12-18 cha: DRL 이 끝난 것을 확인한 뒤 다음 조회 전에 쉬는 시간(초)
 
 
 def at_pose(pose, goal):
@@ -438,3 +445,24 @@ def submit(code, tcp, lift_mm=DEFAULT_LIFT_MM, tcp_only=False):
         node.destroy_node()
         if rclpy.ok():
             rclpy.shutdown()
+
+
+# 2026-12-18 cha: 이 프로세스가 팔을 움직이는 DRL 을 한 번이라도 보냈는지. 안 보낸 채 실패했으면 종료 코드 3 으로
+# 알려, 연속 실행(launch)이 드라이버 응답을 기다렸다가 그 단계를 처음부터 다시 실행하게 한다 (다시 해도 안전).
+MOTION_SENT = False
+SAFE_RETRY_EXIT = 3
+
+
+def run_safely(action):
+    """action() 을 실행한다. 팔 이동 명령을 보내기 전에 SystemExit(오류 메시지 또는 1) 로 끝나면 종료 코드 3."""
+    import sys
+    try:
+        action()
+    except SystemExit as error:
+        if MOTION_SENT or not (isinstance(error.code, str) or error.code == 1):
+            raise
+        if isinstance(error.code, str):
+            print(error.code, file=sys.stderr)
+        print("팔 이동 명령을 보내기 전에 실패했습니다 (종료 코드 3: 연속 실행이면 드라이버 응답 후 이 단계를 다시 실행)",
+              file=sys.stderr, flush=True)
+        sys.exit(SAFE_RETRY_EXIT)

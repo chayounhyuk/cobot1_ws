@@ -59,3 +59,19 @@ def test_cached_preflight(monkeypatch, tmp_path):
     other[0] += 5
     roll_trial.cached_preflight(None, other, "T1-0")
     assert full.call_count == 1 and transit.call_count == 1
+
+
+def test_failure_before_motion_exits_3(monkeypatch):
+    """step3 도 DRL 을 보내기 전 실패면 종료 코드 3 (2026-12-18 cha). run_all 은 run_safely 로 감싼다."""
+    monkeypatch.setattr(pick_runner, "MOTION_SENT", False)
+    with pytest.raises(SystemExit) as caught:
+        pick_runner.run_safely(lambda: (_ for _ in ()).throw(SystemExit("tcp/get_current_tcp 응답 없음")))
+    assert caught.value.code == 3
+    robot = pick_runner.PickRobot.__new__(pick_runner.PickRobot)
+    robot.call = lambda *a, **k: None
+    robot.srv = Mock()
+    robot.start("movej(...)")
+    assert pick_runner.MOTION_SENT is True
+    with pytest.raises(SystemExit) as caught:
+        pick_runner.run_safely(lambda: (_ for _ in ()).throw(SystemExit("도착 불일치")))
+    assert caught.value.code == "도착 불일치"

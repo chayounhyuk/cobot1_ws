@@ -10,7 +10,7 @@ from robot_common.geometry import rotation, verify
 from robot_common.poses import HOME
 
 # 연속 두 측정의 변화량 비교용 시험 기준. 목표 오차는 기존 1 mm, 1도를 유지한다.
-INTERVAL = 0.2
+INTERVAL = 0.3  # 2026-12-18 cha: 0.2 → 0.3 (드라이버 조회 줄이기)
 STABLE_MM = 0.2
 STABLE_DEG = 0.2
 

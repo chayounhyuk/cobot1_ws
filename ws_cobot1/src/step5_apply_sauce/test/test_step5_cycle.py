@@ -22,7 +22,11 @@ def test_shared(monkeypatch):
     assert [t[3] for t in targets] == [start] + [g for _, _, goals in phases for g in goals]
     assert [t[2] for t in targets if t[2]] == [-180, 180]
     stroke = [t for t in targets if t[0] == 5]
-    assert [round(t[3][0] - phases[3][2][-1][0]) for t in stroke] == [20, -20]*3 + [0]
+    # 2026-12-18 cha: 사인파 48점. 예전 지그재그 꼭짓점(반 주기마다, ±20 mm)을 그대로 지나고 중심선에서 끝난다.
+    offsets = [t[3][0] - phases[3][2][-1][0] for t in stroke]
+    assert len(offsets) == 48
+    assert [round(offsets[i]) for i in range(3, 48, 8)] == [20, -20]*3
+    assert round(offsets[-1], 9) == 0 and max(abs(v) for v in offsets) <= 20 + 1e-9
     assert stroke[-1][4] == plan.real_config.profile("squeeze")
     assert targets[-1][3] == cycle.flakes.katsuobushi.approach_points()[0]
 

@@ -31,3 +31,10 @@ ros2 launch takoyaki_scenario takoyaki.launch.py gas_on:=false brush:=false sauc
 ## 전체 속도
 펜던트 속도 슬라이더와 같은 전체 속도(%)는 제어기에 남아 다음 프로그램이 따라가므로 단계마다 직접 정한다:
 가스 60%, 붓 50% (DRL 안에서), step2 50%, step3·4 50%, 소스 50% (`--speed 50`).
+
+## 통신이 잠깐 끊겼을 때 (2026-12-18)
+- 각 단계는 **팔을 움직이는 명령을 하나도 보내기 전에** 실패하면(대개 드라이버 응답 없음) 종료 코드 **3** 으로 끝난다.
+- launch 는 종료 코드 3 이면 `ros2 run takoyaki_scenario wait_driver` 로 드라이버가 정상(자동 모드·대기·실행 중 DRL 없음)으로
+  돌아올 때까지 최대 180초 기다렸다가 **그 단계를 처음부터 다시** 실행한다 (단계마다 최대 3번). 움직이는 도중 실패는 지금처럼 멈춘다.
+- 멈춘 뒤 현장을 정리하고 남은 단계만 하려면 `from:=<단계>` (예: `count:=2 from:=step4` → 포장 → 소스 → 가스 끄기).
+  단계 이름: gas_on brush step2 step3 step4 sauce gas_off

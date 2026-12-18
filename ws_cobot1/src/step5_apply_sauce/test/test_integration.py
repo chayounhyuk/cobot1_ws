@@ -6,7 +6,7 @@ from unittest.mock import Mock
 
 import pytest
 from robot_common.poses import HOME, P_HOME
-from step5_apply_sauce.sauce import real_config, real_rg2
+from step5_apply_sauce.sauce import box_140_short, real_config, real_rg2
 from step5_apply_sauce import execution as run, planning
 
 
@@ -112,7 +112,8 @@ def test_cycle(rig, monkeypatch):
     sent = [item.args[0] for item in rig.start.call_args_list]
     assert sent[:10] == expected
     assert len(sent) == 13
-    assert sent[5].count("movel(") == 7
+    # 2026-12-18 cha: 도포는 사인파 경유점 48개를 movesx 한 줄로 (예전 지그재그 movel 7개)
+    assert sent[5].startswith("movesx(") and sent[5].count("posx(") == box_140_short.SEGMENTS == 48
     assert sent[-2].startswith("movesj(")
     assert commands(rig) == ["650", "350", "340", "330", "320", "310", "300",
                              "350", "650", "350", "650"]
