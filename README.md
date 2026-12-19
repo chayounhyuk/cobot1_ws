@@ -71,7 +71,7 @@
 * **ROS Version:** ROS 2 Jazzy (DDS: `rmw_fastrtps_cpp`)
 * **Language:** Python 3.12 (로봇 공정·HMI·브리지), TypeScript / React (키오스크·주문 DB 서버), DRL (두산 로봇 언어)
 * **Runtime:** Node.js 22.14 이상 (주문 DB가 내장 `node:sqlite` 사용. Ubuntu 24.04 `apt` 기본 Node는 18이라 따로 설치, 5번 Step 0)
-* **IDE:** [사용한 IDE]
+* **IDE:** Visual Studio Code
 
 ---
 
