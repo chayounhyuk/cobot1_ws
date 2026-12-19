@@ -1,6 +1,6 @@
 # 협동로봇 타코야끼 자동 조리 시스템 (ROBOT KITCHEN)
 > **조 이름:** [조 이름]
-> **팀원:** [팀원1_팀원2_팀원3_팀원4]
+> **팀원:** [차윤혁, 임태준, 우민우, 전유한]
 
 고객이 키오스크에서 타코야끼를 주문하면 협동로봇 한 대가 조리 전 과정을 이어서 수행하는 ROS 2 프로젝트입니다.
 과정은 가스 켜기, 기름칠, 반죽(공) 놓기, 뒤집기, 포장, 소스·가쓰오부시 뿌리기, 가스 끄기 순서입니다.
@@ -25,28 +25,7 @@
 프로젝트의 전체적인 구조와 소프트웨어 흐름도입니다.
 
 ### 1-1. 시스템 설계도 (System Architecture)
-<!-- 이미지를 쓰려면 images/system_design.png 를 넣고 아래 mermaid 대신 <img src="./images/system_design.png" width="400"> 를 사용 -->
-
-```mermaid
-flowchart LR
-    subgraph HMI["HMI PC (로봇과 LAN 연결)"]
-        K["고객 키오스크 / 주문 진행<br/>(브라우저, React)"] --> W["웹 서버 + 주문 DB<br/>(Vite · SQLite) :5189"]
-        Q["운영자 HMI<br/>(PyQt5)"] --> B["정지 브리지<br/>:8768"]
-        W <--> RL["주문 릴레이<br/>kitchen_order_relay.py"]
-        D["두산 드라이버<br/>dsr_controller2"]
-        G["RG2 그리퍼 드라이버<br/>OnRobotRGControllerServer"]
-    end
-    subgraph ROB["로봇 PC (HMI PC와 같아도 됨)"]
-        RN["주문 러너<br/>kitchen_order_runner.py"] --> S["takoyaki_scenario<br/>launch"] --> P["step 패키지들"]
-    end
-    RL -- "/kitchen/order" --> RN
-    RN -- "/kitchen/progress" --> RL
-    P -- "ROS 2 서비스<br/>(DRL 실행·상태 조회)" --> D
-    P -- "/onrobot/sendCommand<br/>/dsr01/rg2/status" --> G
-    D -- "TCP/IP" --> R["M0609 컨트롤러<br/>192.168.1.100"]
-    G -- "Modbus TCP" --> C["RG2 Compute Box<br/>192.168.1.1"]
-    B -- "정지·상태 조회" --> D
-```
+<img src="./images/system_design.png" width="100%">
 
 * *설명: 고객 화면, 주문 DB, 운영자 HMI, 두산·그리퍼 드라이버는 로봇과 LAN으로 연결된 HMI PC에서 실행합니다.
   로봇 동작 코드와 주문 러너는 ROS 2 네트워크로 연결된 로봇 PC에서 실행하며, 한 PC에서 모두 실행해도 됩니다.
@@ -64,18 +43,7 @@ flowchart LR
 | 공정 패키지 `ws_cobot1/src/` | 로봇 PC | 단계별 로봇 동작. 동작은 DRL(두산 로봇 언어)로 만들어 제어기에서 실행 |
 
 ### 1-2. 플로우 차트 (Flow Chart)
-<!-- 이미지를 쓰려면 images/flow_chart.png 를 넣고 아래 mermaid 대신 <img src="./images/flow_chart.png" width="300"> 를 사용 -->
-
-```mermaid
-flowchart TD
-    O["키오스크에서 주문<br/>(1~4알)"] --> DB["주문 DB 저장<br/>HMI 주문 대기열 표시"]
-    DB --> RL["릴레이가 /kitchen/order 전송"]
-    RL --> RN["러너가 주문 접수<br/>takoyaki.launch 실행"]
-    RN --> A["1. 가스 켜기"] --> B["2. 붓 기름칠"] --> C["3. 공 놓기"] --> D["4. 송곳 뒤집기"]
-    D --> E["5. 포장·송곳 반납"] --> F["6. 소스·가쓰오부시"] --> G["7. 가스 끄기"] --> END["주문 완료<br/>키오스크·HMI 100%"]
-    A & B & C & D & E & F & G -. 단계 실패 .-> X["다음 단계 시작 안 함<br/>HMI 알람 · 주문 중단 표시"]
-    A & B & C & D & E & F & G -- "단계 시작·완료 보고" --> RP["/kitchen/progress → 주문 DB<br/>키오스크·간트 진행률 갱신"]
-```
+<img src="./images/flow_chart.png" width="700">
 
 * *설명: 주문 한 건이 키오스크에서 로봇 공정까지 가는 흐름입니다. 각 단계는 앞 단계가 성공해야 시작하고,
   실패하면 그 자리에서 멈춘 뒤 HMI에 알람을 띄웁니다. 진행 상황은 로봇 보고 기준(`KITCHEN_PROGRESS=robot`)으로 화면에 표시됩니다.*
