@@ -19,7 +19,7 @@ RG2 명령 서비스 `/onrobot/sendCommand` 와 상태 서비스 `/dsr01/rg2/sta
 
 ## 동작
 
-1. **붓 집기** (TCP `GripperDA_v1`): 붓 앞 50 mm 접근점 → 30 mm 로 열고 진입 → 12 mm / 30 N 으로 잡기
+1. **붓 집기** (TCP `GripperDA_v1`): 붓 앞 50 mm 접근점 → 30 mm 로 열고 진입 → 10 mm 목표 / 30 N 으로 잡기 (손잡이 약 12.6 mm 에 막혀 멈춤)
    → 빼내기: Z +10 → X +20 → Z −5 → −Y 100 (거치대 걸림을 피하는 순서)
 2. **붓칠** (TCP `Brush`, Tool `Brush_Weight`): 구멍마다 위에서 수직으로 내려가 10 mm 더 넣고, J6 를 +각도 → −각도 → 0 으로 흔듦
    (④ 구멍 3°, 나머지 5°). 칠하는 순서는 공 놓기 단계가 공을 놓는 순서(A → B → C → D)
@@ -53,11 +53,3 @@ finally:
 | `gripper.py` | RG2 폭·힘 맞추기 (`robot_common.gripper` 사용) |
 | `robot_link.py` | 로봇·그리퍼 통신 (`robot_common` 기능을 모음), 도착 확인 |
 | `cycle.py` | 전체 실행 순서. 다른 코드에서 부르는 입구 `run_brush_oil()` |
-
-## 오프라인 테스트
-
-```bash
-cd ~/cobot1_ws/ws_cobot1/src/step1_brush_oil && python3 -m pytest -q test
-```
-
-`test/verified_snapshot.json` 은 실물에서 검증한 붓 공정의 단계·DRL·설정값입니다. 테스트가 지금 코드가 만드는 DRL 이 이것과 글자까지 같은지 확인합니다.

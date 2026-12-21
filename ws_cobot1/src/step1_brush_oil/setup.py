@@ -16,11 +16,6 @@ setup(
     maintainer='haji',
     description='열판 기름칠 경로와 붓질 시험',
     license='Apache-2.0',
-    extras_require={
-        'test': [
-            'pytest',
-        ],
-    },
     entry_points={
         'console_scripts': [
             # 시나리오 launch 에서 ros2 run 으로 부른다

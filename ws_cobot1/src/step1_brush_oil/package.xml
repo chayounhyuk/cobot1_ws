@@ -16,7 +16,6 @@
   <!-- 공통 기능은 robot_common에서만 가져온다. 비상용 옛 코드(brush_cycle, brush_cycle_real_trial)는
        아직 step3·step5를 직접 불러오므로, 그 파일을 지우기 전까지는 같은 작업 공간에 step3·step5도 빌드되어 있어야 한다. -->
   <exec_depend>robot_common</exec_depend>
-  <test_depend>python3-pytest</test_depend>
 
   <export>
     <build_type>ament_python</build_type>

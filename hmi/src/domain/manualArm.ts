@@ -1,6 +1,6 @@
 import { MathUtils } from 'three/src/math/MathUtils.js'
 import {
-  forward, homeJoints, inverse, jogGoal, jointLimits, motionDuration, taskAxes, transformOf,
+  forward, homeJoints, inverse, jogGoal, motionDuration, taskAxes, transformOf,
   type JogAxis, type JogFrame, type JointAngles, type Pose,
 } from './m0609'
 
@@ -27,7 +27,6 @@ export interface ManualArm {
 
 export type ManualCommand =
   | { type: 'arm-move'; target: Pose }
-  | { type: 'arm-joints'; target: JointAngles }
   | { type: 'arm-home' }
   | { type: 'arm-jog'; token: string; axis: JogAxis; direction: -1 | 1; frame: JogFrame }
   | { type: 'arm-keep' | 'arm-release'; token: string }
@@ -35,6 +34,7 @@ export type ManualCommand =
 
 const holdLease = 550
 
+/** 이동 시작점과 목표점을 보간해 현재 관절각을 구한다. 조그 입력이 만료되면 그 시점에서 멈춘다. */
 export function armJoints(arm: ManualArm | undefined, now = Date.now()): JointAngles {
   const motion = arm?.motion
   if (!motion) return arm?.joints ?? homeJoints
@@ -43,15 +43,18 @@ export function armJoints(arm: ManualArm | undefined, now = Date.now()): JointAn
   return motion.from.map((angle, i) => MathUtils.lerp(angle, motion.to[i], fraction)) as JointAngles
 }
 
+/** 목표 도착 시각과 조그 입력 만료 시각을 기준으로 이동 중인지 확인한다. */
 export function hasArmMotion(arm: ManualArm | undefined, now: number) {
   const motion = arm?.motion
   return !!motion && now < Math.min(motion.startedAt + motion.durationMs, motion.jog?.expiresAt ?? Infinity)
 }
 
+/** 현재 관절각을 유지하고 진행 중인 모의 이동 계획을 제거한다. */
 export function freezeArm(arm: ManualArm | undefined, now: number): ManualArm | undefined {
   return arm?.motion ? { joints: armJoints(arm, now) } : arm
 }
 
+/** 이동이 끝나거나 조그 입력이 만료되면 마지막 자세를 확정한다. */
 export function settleArm(arm: ManualArm | undefined, now: number) {
   const motion = arm?.motion
   if (!motion) return arm
@@ -59,20 +62,24 @@ export function settleArm(arm: ManualArm | undefined, now: number) {
   return now >= endsAt ? freezeArm(arm, now) : arm
 }
 
+/** 출발각, 목표각, 속도로 모의 이동에 필요한 시간과 시작 시각을 기록한다. */
 function plan(from: JointAngles, to: JointAngles, now: number, speed: number, jog?: Jog): ManualArm {
   return { joints: from, motion: { from, to, startedAt: now, durationMs: motionDuration(from, to, speed), jog } }
 }
 
+/** 속도가 바뀌면 현재 자세부터 기존 목표까지의 이동 시간을 다시 계산한다. */
 export function rescaleArm(arm: ManualArm | undefined, now: number, speed: number) {
   const motion = arm?.motion
   if (!motion || !hasArmMotion(arm, now)) return settleArm(arm, now)
   return plan(armJoints(arm, now), motion.to, now, speed, motion.jog)
 }
 
+/** 조그 입력이 여섯 관절 중 하나이거나 지원하는 작업 좌표축인지 확인한다. */
 function isJogAxis(axis: JogAxis) {
   return typeof axis === 'number' ? Number.isInteger(axis) && axis >= 0 && axis < 6 : taskAxes.includes(axis)
 }
 
+/** 수동 입력을 모의 이동 계획에 반영하고 조그 토큰으로 이전 입력과 현재 입력을 구분한다. */
 export function applyArm(
   arm: ManualArm | undefined,
   command: ManualCommand,
@@ -120,11 +127,6 @@ export function applyArm(
       if (!goal) throw new Error('입력한 TCP 좌표에 도달할 수 없어요. 가까운 목표로 다시 시도해 주세요.')
       return { arm: plan(joints, goal, now, speed), message: '모의 TCP 이동 시작' }
     }
-    case 'arm-joints': {
-      if (!Array.isArray(command.target) || command.target.length !== 6 || !command.target.every((value, i) =>
-        Number.isFinite(value) && Math.abs(value) <= jointLimits[i])) throw new Error('관절 범위 안의 각도를 입력해 주세요.')
-      return { arm: plan(joints, command.target, now, speed), message: '모의 관절 이동 시작' }
-    }
     case 'arm-home':
       return { arm: plan(joints, homeJoints, now, speed), message: '모의 홈 복귀 시작' }
     default:
@@ -132,6 +134,7 @@ export function applyArm(
   }
 }
 
+/** 속도 계산을 위해 현재와 50ms 전의 도구 끝점 자세를 반환한다. */
 export function currentArmRates(arm: ManualArm | undefined, now: number) {
   if (!hasArmMotion(arm, now)) return null
   const previous = forward(armJoints(arm, now - 50)).tcp

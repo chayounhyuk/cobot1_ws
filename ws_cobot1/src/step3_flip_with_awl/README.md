@@ -76,5 +76,4 @@ ros2 run step3_flip_with_awl record_tcp_check --tcp-z <펜던트 값>           
 ```bash
 python3 -m step3_flip_with_awl.roll                        # 오프라인 뒤집기 DRL 미리보기 (로봇 연결 없음)
 python3 -m step3_flip_with_awl.roll --check --cells T1-0   # 조회와 경로 검사만 (TCP Skewer)
-cd ~/cobot1_ws/ws_cobot1/src/step3_flip_with_awl && python3 -m pytest -q test   # 오프라인 테스트 (URDF 모델로 4칸 경로 검사 포함)
 ```

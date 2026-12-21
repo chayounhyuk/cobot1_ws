@@ -134,7 +134,7 @@ def main(args=None):
     try:
         import DSR_ROBOT2
         from DSR_ROBOT2 import (
-            movej, movel, get_current_posx, get_current_posj, check_motion, amovel, amovej,
+            movel, get_current_posx, get_current_posj, check_motion, amovel, amovej,
             task_compliance_ctrl, release_compliance_ctrl,
         )
         from DR_common2 import posj, posx
@@ -147,7 +147,7 @@ def main(args=None):
     # ---------------------------------------------------- 이동 명령 확인 (안전장치)
     # 컨트롤러가 이동을 거부하면(예: 팔이 닿지 않는 위치 NOT REACHABLE) 그 자리에 멈춰 있는데,
     # 확인 없이 다음 명령으로 넘어가면 예상 못 한 대각선 경로로 움직임 -> 거부되면 즉시 중단
-    _movel_raw, _movej_raw = movel, movej
+    _movel_raw = movel
 
     # HMI STOP(일시정지)·정지가 걸리면 movel/movej 가 목표 도착 전에 돌아와 다음 단계로 넘어간다.
     # → 목표에 실제로 도착할 때까지 기다린다. START 로 다시 움직이면 이어서 진행, 오래 멈춰 있으면 중단.

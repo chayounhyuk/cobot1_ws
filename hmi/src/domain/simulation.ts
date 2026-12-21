@@ -4,7 +4,7 @@ import { robotTick } from './robotProgress'
 
 export type MenuId = keyof typeof demo.menus
 export type Speed = 1 | 2 | 4
-export type Mode = 'idle' | 'running' | 'paused' | 'stopped'
+export type Mode = 'idle' | 'running' | 'paused'
 export type Fault = 'offline' | 'error'
 export type LogKind = 'info' | 'warn' | 'error' | 'done'
 export type EventScope = 'order' | 'process' | 'command' | 'sensor' | 'system'
@@ -119,6 +119,7 @@ export interface Snapshot {
   nextManual?: number
 }
 
+/** 새 주문 저장소와 첫 서버 응답 전 화면에 사용할 초기 상태를 만든다. */
 export function initialSnapshot(): Snapshot {
   return {
     revision: 0,
@@ -139,12 +140,14 @@ export function initialSnapshot(): Snapshot {
   }
 }
 
+/** 공정 경과 시간과 실제 발생 시각을 기록하고 최신 이벤트를 목록 앞에 추가한다. */
 export function log(state: Snapshot, text: string, kind: LogKind = 'info', scope: EventScope = 'system', orderId?: string) {
   const event = { id: state.nextEvent++, at: state.sec, time: new Date().toISOString(), kind, scope, orderId, text }
   state.logs.unshift(event)
   return event
 }
 
+/** 같은 키의 미해제 알람이 있을 때 중복 등록을 막는다. */
 export function openAlarm(state: Snapshot, key: string, text: string, level: Alarm['level'], orderId?: string) {
   if (state.alarms.some(alarm => alarm.key === key && !alarm.clearedAt)) return
   const event = log(state, text, level, 'system', orderId)
@@ -153,16 +156,19 @@ export function openAlarm(state: Snapshot, key: string, text: string, level: Ala
   })
 }
 
+/** 해당 알람에 해제 시각을 남겨 처리 이력을 보존한다. */
 export function closeAlarm(state: Snapshot, key: string) {
   const alarm = state.alarms.find(item => item.key === key && !item.clearedAt)
   if (!alarm) return
   alarm.clearedAt = log(state, '해제 · ' + alarm.text, 'done', 'system', alarm.orderId).time
 }
 
+/** 비상정지, 충돌 또는 장애로 모의 동작을 진행할 수 없는지 검사한다. */
 export function motionBlocked(state: Snapshot) {
   return state.emergencyStop || state.collision || state.fault !== null
 }
 
+/** 검증된 주문에 번호를 부여하고 레시피를 바탕으로 조리 작업을 생성한다. */
 export function submit(state: Snapshot, lines: OrderLine[], requestKey: string): Order {
   const wasEmpty = !activeOrders(state).length
   const id = 'A-' + String(state.nextOrder++).padStart(3, '0')
@@ -187,17 +193,19 @@ export function submit(state: Snapshot, lines: OrderLine[], requestKey: string):
   }
 
   state.orders.push(order)
-  if ((wasEmpty || state.mode === 'idle' || state.mode === 'stopped') && state.operatingMode === 'auto' && !motionBlocked(state)) state.mode = 'running'
+  if ((wasEmpty || state.mode === 'idle') && state.operatingMode === 'auto' && !motionBlocked(state)) state.mode = 'running'
   log(state, id + ' 주문 접수 · ' + lines.map(line => menus[line.menu].name + ' ' + line.qty + '알').join(', '), 'info', 'order', id)
   return order
 }
 
+/** 간트 차트에서 한 주문의 여러 작업을 구별할 수 있도록 작업 순서를 덧붙인다. */
 export function jobLabel(order: Order, index: number) {
   const count = order.jobs.length
   const portion = count > 1 ? ' ' + (index + 1) + '/' + count : ''
   return order.id + ' · ' + menus[order.jobs[index].menu].name + portion
 }
 
+/** 중지와 완료를 우선 확인하고 첫 단계의 실행 기록으로 조리 중과 대기를 구분한다. */
 export function orderStatus(order: Order): OrderStatus {
   if (order.stoppedAt !== null) return 'stop'
   if (order.finished !== null) return 'done'
@@ -205,19 +213,12 @@ export function orderStatus(order: Order): OrderStatus {
   return order.jobs.some(job => job.steps[0].used > 0 || job.steps[0].end !== null || job.steps[0].spans.length) ? 'cook' : 'queue'
 }
 
+/** 조리가 완료되거나 중지된 주문을 제외한다. */
 export function activeOrders(state: Snapshot) {
   return state.orders.filter(order => order.finished === null && order.stoppedAt === null)
 }
 
-export function stop(state: Snapshot) {
-  for (const order of activeOrders(state)) {
-    order.stoppedAt = state.sec
-    log(state, order.id + ' 조리 중지', 'warn', 'order', order.id)
-  }
-  for (const alarm of state.alarms) if (alarm.key.startsWith('delay:')) closeAlarm(state, alarm.key)
-  state.mode = 'stopped'
-}
-
+/** 작업별로 첫 미완료 단계와 이전 단계 종료 후 허용된 시작 기한을 계산한다. */
 export function currentSteps(state: Snapshot) {
   return activeOrders(state).flatMap(order =>
     order.jobs.flatMap(job => {
@@ -232,14 +233,17 @@ export function currentSteps(state: Snapshot) {
   )
 }
 
+/** 로봇팔을 사용하는 단계 중 이미 진행 중인 작업을 찾는다. */
 export function robotTask(state: Snapshot) {
   return currentSteps(state).find(({ step }) => step.type === 'arm' && step.used > 0)
 }
 
+/** 시작 기한이 5초 이내로 남았거나 이미 지난 미시작 단계를 찾는다. */
 export function risks(state: Snapshot) {
   return currentSteps(state).filter(({ step, due }) => due !== null && !step.used && due - state.sec <= 5)
 }
 
+/** 공정 시간을 한 초 진행한다. 로봇 보고 모드에서는 단계 전환을 로봇 이벤트에 맡긴다. */
 export function tick(state: Snapshot, forecast = false) {
   if (state.mode !== 'running' || state.emergencyStop || state.collision || state.operatingMode !== 'auto') return
   if (state.progressSource === 'robot') {
@@ -305,10 +309,12 @@ export function tick(state: Snapshot, forecast = false) {
   }
 }
 
+/** 같은 주문 안에서도 작업과 단계별로 지연 알람을 구별한다. */
 function delayKey(order: Order, job: Job, step: Step) {
   return 'delay:' + order.id + ':' + order.jobs.indexOf(job) + ':' + step.name
 }
 
+/** 현재 상태의 복사본에 레시피 시간을 적용해 간트 차트와 남은 시간을 예측한다. */
 export function project(state: Snapshot, seconds = 180) {
   if (motionBlocked(state) || state.mode !== 'running' || !activeOrders(state).length) return state
   const future = structuredClone(state)
@@ -317,6 +323,7 @@ export function project(state: Snapshot, seconds = 180) {
   return future
 }
 
+/** 전체 단계의 소요 시간으로 진행률을 계산하되 완료가 확인되기 전에는 99%로 제한한다. */
 export function progress(order: Order) {
   const steps = order.jobs.flatMap(job => job.steps)
   const elapsed = steps.reduce((sum, step) => sum + step.used, 0)
@@ -324,23 +331,18 @@ export function progress(order: Order) {
   return order.finished !== null ? 100 : Math.min(99, Math.round(100 * elapsed / duration))
 }
 
-export function clock(seconds?: number | null) {
-  if (seconds == null) return '—'
-  const minutes = String(Math.floor(seconds / 60)).padStart(2, '0')
-  return minutes + ':' + String(seconds % 60).padStart(2, '0')
-}
-
+/** 키오스크의 단가와 합계에 천 단위 구분 기호와 원 단위를 붙인다. */
 export function money(amount: number) {
   return new Intl.NumberFormat('ko-KR').format(amount) + '원'
 }
 
+/** 장애와 정지 상태를 우선 반영해 운영자 화면의 상태 문구를 결정한다. */
 export function robotStatus(state: Snapshot) {
   if (state.emergencyStop) return '모의 비상정지'
   if (state.collision) return '가상 충돌 감지'
   if (state.fault === 'offline') return '통신 끊김'
   if (state.fault === 'error') return '로봇 오류'
   if (state.operatingMode === 'manual') return '수동 대기'
-  if (state.mode === 'stopped') return '작업 중지'
   if (state.mode === 'paused') return '일시정지'
   return robotTask(state) ? '로봇 동작 중' : '로봇 대기'
 }

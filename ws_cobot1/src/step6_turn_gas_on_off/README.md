@@ -35,9 +35,3 @@ python3 -m step6_turn_gas_on_off.gas_knob --preview # 로봇 연결 없이 좌�
 | `COMPLIANCE_STX` | 돌리는 동안 순응제어 강성 |
 | `OP_SPEED` (60) | 전체 속도 % (실행 인자로 덮어씀) |
 | `VEL_MOVE`, `VEL_KNOB`, `VEL_TURN`, `VEL_WRIST` | 이동 / 손잡이로 마지막 80 mm 하강 / 돌리기 / 공중에서 손목만 돌리기 |
-
-## 오프라인 테스트
-
-```bash
-cd ~/cobot1_ws/ws_cobot1/src/step6_turn_gas_on_off && python3 -m pytest -q test
-```

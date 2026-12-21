@@ -115,19 +115,6 @@ class GripGuard:
         self.node.destroy_node()
 
 
-class _NoGuard:
-    """ROS 가 없을 때(오프라인 시험): 확인하지 않는다."""
-    def held(self):
-        return None
-
-    def check(self, what, text, recover, retry):
-        pass
-
-    def close(self):
-        pass
-
-
 def make(step, node=None):
-    """ROS 가 돌고 있으면 GripGuard, 아니면 확인하지 않는 가짜(오프라인 시험용)."""
-    import rclpy
-    return GripGuard(step, node) if rclpy.ok() else _NoGuard()
+    """잡기 확인 GripGuard 를 만든다 (ROS 가 켜져 있어야 함)."""
+    return GripGuard(step, node)

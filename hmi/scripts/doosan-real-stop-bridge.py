@@ -31,8 +31,8 @@ WEB_ORIGINS = {'http://127.0.0.1:5189', 'http://localhost:5189'}
 AUDIT = logging.getLogger('stop.audit')
 AUDIT.propagate = False
 ROBOT_SYSTEM_REAL = 0
-# Only the real controller, unless an offline emulator test sets BRIDGE_ACCEPT_VIRTUAL=1 (never on the robot PC's bridge).
-ACCEPTED_SYSTEMS = {ROBOT_SYSTEM_REAL} | ({1} if os.environ.get('BRIDGE_ACCEPT_VIRTUAL') == '1' else set())
+# Only the real controller.
+ACCEPTED_SYSTEMS = {ROBOT_SYSTEM_REAL}
 QUICK_STOP = 1
 SERVO_OFF_QUICK = 1  # ServoOff.STOP_TYPE_QUICK: decelerate, then servo off (brakes hold the arm)
 # Controller states where motion commands are refused: SAFE_OFF, SAFE_STOP, EMERGENCY_STOP, SAFE_STOP2, SAFE_OFF2.
@@ -529,7 +529,7 @@ def main():
     worker.start()
     monitoring.start()
     try:
-        port = int(os.environ.get('BRIDGE_PORT', 8768))  # another port only for emulator tests
+        port = 8768
         with ThreadingHTTPServer(('127.0.0.1', port), handler) as server:
             print(f'ROBOT KITCHEN real stop · {CONTROLLER} · 127.0.0.1:{port}', flush=True)
             server.timeout = 0.25

@@ -84,10 +84,6 @@ def axis_frames(frames, tool=TOOL_LENGTH):
     return [(QVector3D(), units, .2), (tcp, [orientation.rotatedVector(u) for u in local], .11)]
 
 
-def arm_points(degrees):
-    return [point for point, _ in arm_frames(degrees)]
-
-
 class RobotView(QWidget):
     def __init__(self):
         super().__init__()

@@ -1,6 +1,6 @@
 import { telemetry, canJog } from '../src/domain/controls'
 import { armJoints } from '../src/domain/manualArm'
-import { forward, poseOf, inverse, transformOf, taskAxes, homeJoints, type Pose, type JointAngles } from '../src/domain/m0609'
+import { forward, poseOf } from '../src/domain/m0609'
 import { project, progress, currentSteps, jobLabel, orderStatus, menus, robotStatus, type Snapshot } from '../src/domain/simulation'
 import { sceneSteps } from '../src/domain/kitchenScene'
 
@@ -32,19 +32,4 @@ export function operatorData(state: Snapshot) {
     state, orders, tracks, scene: sceneSteps(state), sensor: telemetry(state), canJog: canJog(state), status: robotStatus(state),
     joints: joints.map(value => value * 180 / Math.PI), pose: poseOf(forward(joints).tcp),
   }
-}
-
-// Shared model calculations only. ROS commands stay in the virtual bridge.
-export function virtualPose(input: unknown) {
-  const { joints, target } = (input ?? {}) as { joints?: number[]; target?: Pose }
-  if (!Array.isArray(joints) || joints.length !== 6 || !joints.every(Number.isFinite)) {
-    throw new Error('관절 데이터 확인 필요')
-  }
-  const current = joints as JointAngles
-  const pose = poseOf(forward(current).tcp)
-  if (!target) return { pose }
-  if (!taskAxes.every(axis => Number.isFinite(target[axis]))) throw new Error('목표 좌표 확인 필요')
-  const result = inverse(transformOf(target), current) ?? inverse(transformOf(target), homeJoints)
-  if (!result) throw new Error('가상 로봇의 도달 범위를 확인해 주세요.')
-  return { pose, goal: result.map(angle => angle * 180 / Math.PI) }
 }

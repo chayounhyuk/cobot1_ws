@@ -19,7 +19,6 @@ setup(
     maintainer="haji",
     description="Step 5 소스 도포와 가쓰오부시 도포 (실물)",
     license="Apache-2.0",
-    extras_require={"test": ["pytest"]},
     # 시나리오 launch 에서 ros2 run 으로 부른다
     entry_points={
         "console_scripts": [

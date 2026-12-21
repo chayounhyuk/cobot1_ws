@@ -1,10 +1,11 @@
 import { Check, Clock3, Menu, Square } from 'lucide-react'
 import { useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { useNavigate, useParams } from 'react-router-dom'
 import { useKitchen } from '../adapter'
 import { menus, money, orderStatus, statusLabels, type Order, type Snapshot } from '../domain/simulation'
 import { ActionLink, CheckIcon, EmptyView, Flag, Heading } from '../ui'
 
+/** 주문 상태와 연결 상태를 바탕으로 고객에게 조리 지연, 중지 또는 픽업 안내를 표시한다. */
 function OrderSummary({ order, snapshot, online }: { order: Order; snapshot: Snapshot; online: boolean }) {
   const status = orderStatus(order)
   const complete = status === 'done'
@@ -33,6 +34,7 @@ function OrderSummary({ order, snapshot, online }: { order: Order; snapshot: Sna
   </section>
 }
 
+/** 각 조리 단계의 종료 시점과 경과 시간으로 완료 단계와 진행 중인 단계를 구분한다. */
 function OrderSteps({ order }: { order: Order }) {
   const cancelled = order.stoppedAt !== null
 
@@ -51,6 +53,7 @@ function OrderSteps({ order }: { order: Order }) {
   </section>
 }
 
+/** 입력한 주문번호를 URL에 반영하고, 최신 주문 목록에서 일치하는 주문을 찾아 표시한다. */
 export function Orders() {
   const { snapshot, connection } = useKitchen()
   const { id } = useParams()
@@ -59,7 +62,7 @@ export function Orders() {
   const lookupId = lookup.trim().toUpperCase()
   const order = id ? snapshot.orders.find(item => item.id === id) : undefined
 
-  return <main className="customer-content order-content">
+  return <main className="customer-content">
     <Heading title="주문 진행 현황" action={<ActionLink to="/kiosk" icon={Menu}>메뉴로 돌아가기</ActionLink>} />
     <form className="paper order-lookup" onSubmit={event => { event.preventDefault(); if (/^A-\d{3,}$/.test(lookupId)) navigate('/orders/' + lookupId) }}>
       <label htmlFor="order-lookup">주문번호 조회</label>
@@ -74,4 +77,3 @@ export function Orders() {
       </EmptyView>}
   </main>
 }
-

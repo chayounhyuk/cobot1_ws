@@ -68,18 +68,8 @@ ros2 run step5_apply_sauce sauce --run --speed 50 --force 40       # 시작 전 
 | `execution.py` | 전체 순서 `cycle()`: 시작 조건 확인, 경로 계산, 소스 도포·반납, 공정 연결, 가쓰오부시, 홈 확인 |
 | `planning.py` | 경로 생성, 초기 계산과 도착 후 경로 재검사 |
 | `handoff.py` | 소스 → 가쓰오부시 공정 연결: 그리퍼 개방과 정지 확인, 후퇴점 오차 판정과 조건부 재접근 |
-| `grip_hands.py` | RG2 판정: `NoGripHand`(정지 여부만, 실물용), `InitialHand`(폭·잡음 신호까지, 테스트용) |
+| `grip_hands.py` | RG2 판정: `NoGripHand`(정지 여부만, 실물용), `InitialHand`(폭·잡음 신호까지 판정, `NoGripHand` 의 바탕) |
 | `rg2_connection.py` | RG2 명령·상태 서비스가 각각 하나씩 있는지 탐색 |
 | `kinematics_cache.py` | 기구학 답 저장·재사용 |
 | `sauce/` | 소스통 좌표·경로(`box_140_*`, `real_path`), 사인파 도포, RG2 조이기(`progressive_width`), 설정(`real_config` 등) |
 | `katsuobushi/` | 가쓰오부시 통 접근점·흔들기(`points`), 동작 계획(`motion`), 로봇 연결·DRL(`real`), 도착 확인(`arrival`) |
-
-## 오프라인 테스트
-
-```bash
-cd ~/cobot1_ws/ws_cobot1/src/step5_apply_sauce
-env -u ROS_DISCOVERY_SERVER -u ROS_SUPER_CLIENT ROS_DOMAIN_ID=30 ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST python3 -m pytest -q test
-```
-
-URDF 모형(`test/conftest.py`)으로 제어기 응답을 흉내 내 전체 경로 계획, 기구학 답 저장 재사용, 도달 범위를 검사합니다.
-같은 작업공간에 `step3_flip_with_awl`, `robot_common` 과 `ws_dsr` 의 M0609 URDF 가 있어야 합니다.

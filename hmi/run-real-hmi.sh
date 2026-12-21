@@ -71,7 +71,7 @@ else
     [[ $? == 1 ]] || exit 1
     node_bin="$HOME/.local/share/robot-kitchen/node"
     if [[ ! -x "$node_bin" ]]; then node_bin=$(command -v node); fi
-    VITE_DOOSAN_REAL_STOP=1 VITE_DOOSAN_VIRTUAL=0 KITCHEN_DB_PATH=.data/robot-kitchen-real-test.sqlite \
+    VITE_DOOSAN_REAL_STOP=1 KITCHEN_DB_PATH=.data/robot-kitchen-real-test.sqlite \
         "$node_bin" node_modules/vite/bin/vite.js --host 127.0.0.1 --port 5189 --strictPort &
     server=$!
     echo "5189 서버 시작 PID $server"

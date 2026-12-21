@@ -38,7 +38,7 @@ KINEMATICS_TIMEOUT = 15.0
 class Robot(controller.SauceRobot):
     """기존 실물 서비스의 단일 제공자 검사와 시간 제한을 사용한다."""
 
-    kin_cache = None  # 실물 실행에서 runner 가 KinematicsCache 를 넣는다 (테스트는 None)
+    kin_cache = None  # 실물 실행에서 runner 가 KinematicsCache 를 넣는다 (없으면 제어기에 직접 묻는다)
 
     def call(self, service, path, **fields):
         """기구학 계산은 저장된 답이 있으면 그것을 쓰고, 없으면 제어기에 묻는다 (kinematics_cache)."""

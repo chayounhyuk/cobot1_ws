@@ -12,8 +12,6 @@
   <depend>onrobot_rg_msgs</depend>
   <exec_depend>step3_flip_with_awl</exec_depend>
 
-  <test_depend>python3-pytest</test_depend>
-
   <export>
     <build_type>ament_python</build_type>
   </export>

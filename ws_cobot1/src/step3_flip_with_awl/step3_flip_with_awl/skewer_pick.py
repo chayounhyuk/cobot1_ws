@@ -2,7 +2,7 @@
 
 from step3_flip_with_awl.pick import drl
 from step3_flip_with_awl.pick.config import (
-    CLEARANCE_SPEEDS, DEFAULT_CLEARANCE, DEFAULT_LIFT_MM, DEFAULT_SCALE, GRIP_CMD, OPEN_CMD, SPEEDS, target_pose,
+    CLEARANCE_SPEEDS, DEFAULT_CLEARANCE, DEFAULT_LIFT_MM, DEFAULT_SCALE, SPEEDS, target_pose,
 )
 from step3_flip_with_awl.pick.drl import Step
 
@@ -28,14 +28,3 @@ def build_steps(lift_mm=DEFAULT_LIFT_MM, scale=DEFAULT_SCALE, clearance_speed=DE
     return steps
 
 
-def describe_steps(steps):
-    """미리보기: 단계별로 DRL 또는 그리퍼 명령을 보여준다."""
-    names = {"open": f"그리퍼 열기 {OPEN_CMD} (45 mm) + 힘 40 N", "close": f"그리퍼 닫기 {GRIP_CMD} (24 mm)"}
-    lines = []
-    for index, step in enumerate(steps, 1):
-        if step.kind == "grip":
-            lines.append(f"# [{index}] PC → /onrobot/sendCommand: {names[step.value]}")
-        else:
-            lines.append(f"# [{index}] DRL (끝나면 확인: {step.check or '최종 목표'})")
-            lines.append(step.value.rstrip())
-    return "\n".join(lines)

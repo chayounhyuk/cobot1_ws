@@ -51,9 +51,3 @@ ros2 launch takoyaki_scenario takoyaki.launch.py gas_on:=false brush:=false sauc
 - launch 는 종료 코드 3 이면 `ros2 run takoyaki_scenario wait_driver` 로 드라이버가 정상(자동 모드 · 대기 상태 · 실행 중 DRL 없음,
   2번 연속)으로 돌아올 때까지 최대 180초 기다렸다가 **그 단계를 처음부터 다시** 실행합니다 (단계마다 최대 3번).
 - 움직이는 도중의 실패는 다시 실행하지 않고 멈춥니다. 현장을 정리한 뒤 `from:=<단계>` 로 남은 단계만 실행하세요.
-
-## 오프라인 테스트
-
-```bash
-cd ~/cobot1_ws/ws_cobot1/src/takoyaki_scenario && python3 -m pytest -q test   # launch 순서·옵션·재시도 검사
-```

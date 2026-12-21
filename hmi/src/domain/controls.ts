@@ -1,12 +1,12 @@
 import {
-  activeOrders, closeAlarm, initialSnapshot, log, MAX_ORDER_ITEMS, menus, motionBlocked, openAlarm, robotTask, stop, submit, tick,
+  activeOrders, closeAlarm, initialSnapshot, log, MAX_ORDER_ITEMS, menus, motionBlocked, openAlarm, robotTask, submit, tick,
   type Fault, type OrderLine, type Snapshot, type Speed,
 } from './simulation'
 import { applyArm, currentArmRates, freezeArm, rescaleArm, settleArm, type ManualCommand } from './manualArm'
 import { motionRates } from './m0609'
 
 export type Command =
-  | { type: 'start' | 'pause' | 'resume' | 'stop' | 'reset' | 'sample' }
+  | { type: 'pause' | 'resume' | 'reset' | 'sample' }
   | { type: 'speed'; speed: Speed }
   | { type: 'fault'; fault: Fault | null }
   | { type: 'emergency' | 'collision' | 'limit'; enabled: boolean }
@@ -16,6 +16,7 @@ export type Command =
   | { type: 'ack'; id: number }
   | { type: 'stop-note'; key: string }  // real EMERGENCY STOP pressed in the PyQt HMI: an INFO alarm (2026-12-17)
 
+/** 메뉴와 수량을 검증하고, 같은 요청 키로 같은 주문이 재전송되면 기존 주문을 반환한다. */
 export function acceptOrder(state: Snapshot, lines: OrderLine[], requestKey: string) {
   if (!Array.isArray(lines) || !lines.length || typeof requestKey !== 'string' || requestKey.length > 128 || !requestKey ||
       !lines.every(line => line && Object.hasOwn(menus, line.menu) && menus[line.menu].options.includes(line.option) &&
@@ -34,11 +35,13 @@ export function acceptOrder(state: Snapshot, lines: OrderLine[], requestKey: str
   return submit(state, lines, requestKey)
 }
 
+/** 수동 모드와 장애 여부, 진행 중인 조리 작업을 확인해 모의 조그 이동 가능 여부를 판단한다. */
 export function canJog(state: Snapshot) {
   return state.operatingMode === 'manual' && !motionBlocked(state) &&
     !activeOrders(state).some(order => order.jobs.some(job => job.steps.some(step => step.used > 0)))
 }
 
+/** 모의 수동 이동을 정리하고 공정 진행 방식에 맞춰 한 번의 갱신에 적용할 시간을 결정한다. */
 export function advance(state: Snapshot) {
   const arm = settleArm(state.manualArm, Date.now())
   if (arm !== state.manualArm) {
@@ -54,6 +57,7 @@ export function advance(state: Snapshot) {
   return next
 }
 
+/** 운영자 화면의 모의 센서 값과 속도를 현재 공정 및 수동 이동 상태에서 계산한다. */
 export function telemetry(state: Snapshot) {
   const moving = state.mode === 'running' && !motionBlocked(state) && !!robotTask(state)
   const arm = currentArmRates(state.manualArm, Date.now())
@@ -74,6 +78,7 @@ export function telemetry(state: Snapshot) {
   }
 }
 
+/** 운영자 명령을 주문 서버 상태에 반영한다. 실물 로봇으로 명령을 전송하지 않는다. */
 export function applyCommand(previous: Snapshot, command: Command): Snapshot {
   if (!command || typeof command !== 'object') throw new Error('명령 형식을 확인해 주세요.')
   if (command.type === 'reset') return initialSnapshot()
@@ -88,22 +93,15 @@ export function applyCommand(previous: Snapshot, command: Command): Snapshot {
   }
 
   switch (command.type) {
-    case 'start':
     case 'resume':
       if (motionBlocked(state) || state.operatingMode !== 'auto' || !activeOrders(state).length) throw new Error('자동 운전 모드, 안전 상태와 대기 주문을 확인해 주세요.')
       state.mode = 'running'
-      record(command.type === 'resume' ? '작업 재개 적용' : '자동 작업 시작 적용')
+      record('작업 재개 적용')
       break
     case 'pause':
       if (state.mode !== 'running' || !activeOrders(state).length) throw new Error('실행 중인 작업이 없어요.')
       state.mode = 'paused'
       record('작업 일시정지 적용')
-      break
-    case 'stop':
-      if (!activeOrders(state).length) throw new Error('중지할 작업이 없어요.')
-      record('작업 중지 요청 수락')
-      state.manualArm = freezeArm(state.manualArm, now)
-      stop(state)
       break
     case 'speed':
       if (![1, 2, 4].includes(command.speed)) throw new Error('지원하는 데모 배속을 선택해 주세요.')
@@ -165,8 +163,7 @@ export function applyCommand(previous: Snapshot, command: Command): Snapshot {
     case 'arm-release':
     case 'arm-stop':
     case 'arm-home':
-    case 'arm-move':
-    case 'arm-joints': {
+    case 'arm-move': {
       const result = applyArm(state.manualArm, command, now, telemetry(state).speed, canJog(state))
       if (result.arm === state.manualArm) return previous
       state.manualArm = result.arm

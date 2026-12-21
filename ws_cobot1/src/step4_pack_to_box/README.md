@@ -53,9 +53,3 @@ Z 270 으로 거치대 위 → 수직 보호 하강 (15 mm/s, 10 N 이면 그 �
 |---|---|
 | `config/pack_poses.json` | T1-0~3 (송곳이 공에 들어가기 직전, 송곳 수직), BOX (공을 꽂은 채 상자 위, 송곳 50° 기울임) |
 | `step4_pack_to_box/config.py` | 꽂기·상승·후퇴 거리, 힘 기준, 속도 |
-
-## 오프라인 테스트
-
-```bash
-cd ~/cobot1_ws/ws_cobot1/src/step4_pack_to_box && python3 -m pytest -q test   # URDF 모델로 MID_J 에서 4칸 + 반납 전체 검사 포함
-```

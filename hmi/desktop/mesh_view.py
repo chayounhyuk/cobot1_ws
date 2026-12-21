@@ -7,7 +7,7 @@ import struct
 
 from PyQt5.QtGui import QColor, QFont, QMatrix4x4, QQuaternion, QOpenGLContext, QPainter, QSurfaceFormat, QVector3D, QVector4D
 from PyQt5.QtWidgets import QApplication, QOpenGLWidget
-from PyQt5.QtCore import Qt, QTimer
+from PyQt5.QtCore import QTimer
 
 import kitchen_scene as ks
 import workcell
@@ -423,44 +423,23 @@ class MeshView(QOpenGLWidget):
             self.box(tuple(v / 1000 for v in size), (0, 0, size[2] / 2000))
 
     def draw_kitchen(self, view, tool_frame):
-        """Stove, griddle, tray, plate and takoyaki in the robot base frame (team-taught mm points)."""
+        """Moulds, gas knob, tray, plate and takoyaki in the robot base frame (team-taught mm points)."""
         scene, live = self.scene, self.tracker.live
         flange = pose_matrix(tool_frame[0] * 1000, tool_frame[1])
         knob_turn = self.tracker.knob if live else scene.knob
         oil = [self.tracker.ramp(t) for t in self.tracker.oil] if live else [float(i < scene.oiled) for i in range(ks.BALLS)]
-        pan_x = sum(p[0] for p in ks.PAN) / 4
-        pan_y = sum(p[1] for p in ks.PAN) / 4
         cell = ks.CELL
         pan_top = cell['pan'].get('top', min(p[2] for p in ks.PAN) - ks.BALL_D / 2)
-        stove_top = cell['gas_knob'].get('base_z', ks.KNOB[2] - 18)
         self.place(view, (0, 0, 0))
-        if cell['stove']:  # old assumed stove; workcell.yaml stove: false when the real cell has none
-            self.gl.glColor4ub(150, 157, 168, 255)
-            self.box((.13, .27, (stove_top - ks.FLOOR) / 1000), (pan_x / 1000, (pan_y - 90) / 1000, (stove_top + ks.FLOOR) / 2000))
-            self.gl.glColor4ub(58, 62, 70, 255)
-            self.box((.115, .115, (pan_top - stove_top) / 1000), (pan_x / 1000, pan_y / 1000, (pan_top + stove_top) / 2000))
-        if cell['stove']:
-            if knob_turn >= .95:
-                self.place(view, (pan_x, pan_y, stove_top))
-                self.cylinder(.068, 0, .004, (255, 128, 24))
-            for i, hole in enumerate(ks.PAN):
-                self.place(view, (hole[0], hole[1], pan_top))
-                self.cylinder(.019, 0, .0015, mix((30, 32, 38), (226, 188, 64), oil[i]))
-            knob = QQuaternion.fromAxisAndAngle(0, 0, 1, 90 * knob_turn)
-            self.place(view, (ks.KNOB[0], ks.KNOB[1], stove_top), knob)
-            self.cylinder(.016, 0, .026, (40, 40, 44))
-            self.gl.glColor4ub(230, 40, 40, 255)
-            self.box((.026, .006, .004), (.006, 0, .028))
-        else:
-            # Both purple 4-hole moulds look the same; only the taught one shows oil and balls.
-            color = tuple(int(c) for c in cell['pan'].get('color', (176, 150, 225)))
-            for holes, oiled in ((ks.PAN, oil), (ks.PAN2, ())):
-                if not holes:
-                    continue
-                cx = sum(h[0] for h in holes) / len(holes)
-                cy = sum(h[1] for h in holes) / len(holes)
-                self.mould(view, (cx, cy, pan_top), holes, color, oiled)
-            self.gas_knob(view, cell['gas_knob'], knob_turn)
+        # Both purple 4-hole moulds look the same; only the taught one shows oil and balls.
+        color = tuple(int(c) for c in cell['pan'].get('color', (176, 150, 225)))
+        for holes, oiled in ((ks.PAN, oil), (ks.PAN2, ())):
+            if not holes:
+                continue
+            cx = sum(h[0] for h in holes) / len(holes)
+            cy = sum(h[1] for h in holes) / len(holes)
+            self.mould(view, (cx, cy, pan_top), holes, color, oiled)
+        self.gas_knob(view, cell['gas_knob'], knob_turn)
         tray_x = sum(p[0] for p in ks.TRAY) / 4
         tray_y = sum(p[1] for p in ks.TRAY) / 4
         tray_top = min(p[2] for p in ks.TRAY) - ks.BALL_D / 2

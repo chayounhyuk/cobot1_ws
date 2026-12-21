@@ -60,10 +60,6 @@ class Scene:
     known: bool = True
     n: int = BALLS      # balls in the order
 
-    @property
-    def flame(self):
-        return self.knob >= 1
-
 
 def counted(fraction, n=BALLS):
     return min(n, int(fraction * n + 1e-9))

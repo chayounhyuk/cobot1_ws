@@ -3,6 +3,7 @@
 # ======================================================== #
 # ==================== Python Imports ==================== #
 # ======================================================== #
+import json
 import numpy as np
 
 
@@ -86,12 +87,40 @@ class OnRobotRGNode(Node):
                 self.initIsaacSim()
                 
         self.command.rgwd = (int)(min(self.max_width, self.gripper.getStatus()['width']))
+        # 로봇 네임스페이스 아래에 실물 RG2 전용 조회 서비스를 등록한다.
+        if self.control == "modbus" and self.gtype == "rg2":
+            self.rg2_status_service = self.create_service(
+                Trigger, "rg2/status", self.read_rg2_status)
+
         
 
     def __del__(self):
         match self.control:
             case 'modbus':
                 self.gripper.disconnectFromDevice()
+
+    def read_rg2_status(self, request, response):
+        """기존 연결에서 요청마다 한 번 읽는다. 통신 실패 시 이전 측정값을 반환하지 않는다."""
+        response.success = False
+        try:
+            # comModbusTcp.getStatus()의 busy는 268번 레지스터 전체 값이다.
+            # 275번 보정 폭은 드라이버가 이미 mm로 변환했다.
+            status = self.gripper.getStatus()
+            flags = status["busy"]
+            width = status["width"]
+            if type(flags) is not int or not 0 <= flags <= 65535:
+                raise ValueError("RG2 상태 비트 오류")
+            if not 0 <= width <= 110:
+                raise ValueError("RG2 보정 폭 오류")
+            response.message = json.dumps({
+                "type": "rg2/v1", "unit": self.changer_addr,
+                "flags": flags, "width_mm": width,
+            }, allow_nan=False)
+            response.success = True
+        except Exception as error:
+            self.get_logger().error(f"RG2 상태 조회 실패 {error}")
+            response.message = "RG2 상태 조회 실패"
+        return response
 
     def initParams(self):
         # * Common parameters

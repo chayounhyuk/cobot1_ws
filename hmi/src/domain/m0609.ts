@@ -36,6 +36,7 @@ export interface Transform {
   orientation: Quaternion
 }
 
+/** 여섯 관절각으로 각 링크와 도구 끝점의 위치 및 방향을 계산한다. */
 export function forward(joints: JointAngles) {
   const points: Vector3[] = []
   const axes: Vector3[] = []
@@ -55,11 +56,13 @@ export function forward(joints: JointAngles) {
   return { tcp: { point, orientation }, points, axes, links }
 }
 
+/** 내부 좌표와 회전을 화면에서 사용하는 밀리미터와 도 단위로 변환한다. */
 export function poseOf({ point, orientation }: Transform): Pose {
   const { x, y, z } = new Euler().setFromQuaternion(orientation, 'ZYX')
   return { x: point.x * 1000, y: point.y * 1000, z: point.z * 1000, rx: MathUtils.radToDeg(x), ry: MathUtils.radToDeg(y), rz: MathUtils.radToDeg(z) }
 }
 
+/** 화면에서 입력한 위치와 각도를 미터 단위 위치와 회전 쿼터니언으로 변환한다. */
 export function transformOf(pose: Pose): Transform {
   return {
     point: new Vector3(pose.x, pose.y, pose.z).multiplyScalar(.001),
@@ -69,6 +72,7 @@ export function transformOf(pose: Pose): Transform {
   }
 }
 
+/** 현재 방향에서 목표 방향까지의 회전 차이를 축과 각도를 결합한 벡터로 표현한다. */
 function rotationVector(target: Quaternion, current: Quaternion) {
   const delta = target.clone().multiply(current.clone().invert()).normalize()
   const sign = delta.w >= 0 ? 1 : -1
@@ -77,6 +81,7 @@ function rotationVector(target: Quaternion, current: Quaternion) {
   return length < 1e-8 ? vector.multiplyScalar(2) : vector.multiplyScalar(2 * Math.atan2(length, Math.abs(delta.w)) / length)
 }
 
+/** 역기구학 계산에 필요한 선형 연립방정식을 소거법으로 푼다. */
 function solveLinear(matrix: number[][], rhs: number[]) {
   const size = rhs.length
   const rows = matrix.map((row, i) => [...row, rhs[i]])
@@ -96,6 +101,7 @@ function solveLinear(matrix: number[][], rhs: number[]) {
   return rows.map(row => row[size])
 }
 
+/** 초기 관절각에서 목표 자세를 향해 반복 계산하고 해를 찾지 못하면 null을 반환한다. */
 export function inverse(target: Transform, seed: JointAngles): JointAngles | null {
   if (!target.point.toArray().every(Number.isFinite) || target.point.z < .08 || target.point.length() > 1.22) return null
   const joints = [...seed] as JointAngles
@@ -121,6 +127,7 @@ export function inverse(target: Transform, seed: JointAngles): JointAngles | nul
   return null
 }
 
+/** 선택한 관절 또는 작업 좌표축을 따라 한 번 이동할 모의 목표 관절각을 계산한다. */
 export function jogGoal(joints: JointAngles, axis: JogAxis, direction: -1 | 1, frame: JogFrame): JointAngles | null {
   if (typeof axis === 'number') {
     const target = [...joints] as JointAngles
@@ -141,29 +148,18 @@ export function jogGoal(joints: JointAngles, axis: JogAxis, direction: -1 | 1, f
   return null
 }
 
+/** 관절 회전량과 도구 이동 거리, 설정 속도로 모의 이동 시간(ms)을 추정한다. */
 export function motionDuration(from: JointAngles, to: JointAngles, percent: number) {
   const angle = Math.max(...to.map((joint, i) => Math.abs(joint - from[i])))
   const distance = forward(from).tcp.point.distanceTo(forward(to).tcp.point)
   return Math.max(80, Math.max(angle / 1.15, distance / .18) * 1000 / (percent / 100))
 }
 
+/** 두 자세의 차이를 경과 시간으로 나눠 선속도(mm/s)와 각속도(도/s)를 계산한다. */
 export function motionRates(previous: Transform, current: Transform, seconds: number) {
   if (seconds <= 0) return { linear: 0, angular: 0 }
   return {
     linear: previous.point.distanceTo(current.point) * 1000 / seconds,
     angular: MathUtils.radToDeg(rotationVector(current.orientation, previous.orientation).length()) / seconds,
   }
-}
-
-
-// RG2 fingertip width (mm) -> rg2 finger_joint (rad), as desktop/robot_view.py width_to_q:
-// the team's virtual calibration (28 mm 0.513, 45 mm 0.347) and the joint limits.
-const widthToQ: [number, number][] = [[0, .785], [28, .513], [45, .347], [100, -.5585]]
-export function rg2FingerFromWidth(width: number) {
-  const w = Math.min(100, Math.max(0, width))
-  for (let i = 1; i < widthToQ.length; i++) {
-    const [w0, q0] = widthToQ[i - 1], [w1, q1] = widthToQ[i]
-    if (w <= w1) return q0 + (q1 - q0) * (w - w0) / (w1 - w0)
-  }
-  return widthToQ[widthToQ.length - 1][1]
 }

@@ -1,4 +1,4 @@
-import { operatorData, virtualPose } from './operator'
+import { operatorData } from './operator'
 import { mkdirSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
@@ -173,7 +173,6 @@ function respond(response: ServerResponse, status: number, data: unknown) {
 export function kitchenDemoApi(): Plugin {
   function configure(server: ViteDevServer | PreviewServer) {
     const file = resolve(process.env.KITCHEN_DB_PATH ?? '.data/robot-kitchen.sqlite')
-    // REAL waits for the operator's START; mock and virtual keep starting orders on arrival.
     const store = createStore(file)
     const timer = setInterval(() => {
       try { store.tick() }
@@ -189,11 +188,6 @@ export function kitchenDemoApi(): Plugin {
       if (path === endpoint + '/operator' && request.method === 'GET') {
         try { respond(response, 200, operatorData(store.snapshot())) }
         catch { respond(response, 500, { error: '운영 상태 조회 실패' }) }
-        return
-      }
-      if (path === endpoint + '/virtual-pose' && request.method === 'POST') {
-        void jsonBody(request).then(input => respond(response, 200, virtualPose(input)))
-          .catch(error => respond(response, 400, { error: error.message }))
         return
       }
       if (path !== endpoint) return next()

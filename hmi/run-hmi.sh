@@ -9,7 +9,7 @@ if [[ "${1:-}" == "" || "$1" == "mock" ]]; then
       echo 'Node.js 22.14 이상과 npm ci 설치가 필요합니다.' >&2
       exit 1
     fi
-    VITE_DOOSAN_REAL_STOP=0 VITE_DOOSAN_VIRTUAL=0 "$node_bin" node_modules/vite/bin/vite.js --host 127.0.0.1 --port 5173 --strictPort &
+    VITE_DOOSAN_REAL_STOP=0 "$node_bin" node_modules/vite/bin/vite.js --host 127.0.0.1 --port 5173 --strictPort &
     server=$!
     trap 'kill "$server" 2>/dev/null || true' EXIT
     for attempt in {1..50}; do

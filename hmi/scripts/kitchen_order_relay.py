@@ -14,7 +14,6 @@ follow the robot (server started with KITCHEN_PROGRESS=robot; otherwise the repo
 Step names are mapped to the screen's steps by mock/robot-steps.json.
 """
 import json
-import os
 import sys
 import urllib.error
 import urllib.request
@@ -23,7 +22,7 @@ import rclpy
 from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
 from std_msgs.msg import String
 
-API = os.environ.get('KITCHEN_API', 'http://127.0.0.1:5189/api/kitchen')  # override only for tests
+API = 'http://127.0.0.1:5189/api/kitchen'
 MAX_BALLS = 4
 # Late joiners still get recent orders; the runner drops ids it already handled.
 QOS = QoSProfile(depth=10, reliability=ReliabilityPolicy.RELIABLE, durability=DurabilityPolicy.TRANSIENT_LOCAL)

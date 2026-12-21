@@ -16,11 +16,6 @@ setup(
     maintainer='haji',
     description='송곳 집기와 타코야끼 뒤집기 시험',
     license='Apache-2.0',
-    extras_require={
-        'test': [
-            'pytest',
-        ],
-    },
     entry_points={
         'console_scripts': [
             'step3_run = step3_flip_with_awl.run_all:main',

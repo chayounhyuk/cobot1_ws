@@ -7,7 +7,6 @@ import sqlite3
 
 DATA = Path(__file__).resolve().parents[1] / '.data'
 STAGES = {
-    'runner_shutdown': '시험 실행기 ROS 종료 보고',
     'received': '브리지 수신', 'dispatch': 'ROS 전송 시도', 'service_success': 'ROS 성공 응답',
     'service_timeout': 'ROS 응답 시간 초과', 'target_unverified': '대상 미확인',
     'standstill_unverified': '정지값 미확인', 'superseded': '후속 요청으로 대체',
@@ -17,7 +16,7 @@ STAGES = {
     'gripper_unconfirmed': 'RG2 정지 응답 미확인', 'gripper_rejected': 'RG2 정지 쓰기 실패',
     'gripper_unavailable': 'RG2 미전송 · 정지 서비스 확인 필요', 'gripper_busy': 'RG2 이전 요청 처리 중',
 }
-NORMAL = {'runner_shutdown', 'received', 'dispatch', 'service_success', 'stopped', 'gripper_dispatch', 'gripper_acknowledged'}
+NORMAL = {'received', 'dispatch', 'service_success', 'stopped', 'gripper_dispatch', 'gripper_acknowledged'}
 
 
 class History:
@@ -76,8 +75,7 @@ class History:
     def stages(self):
         if not self.keys:
             return
-        for path in (self.path, self.directory / 'real-runner.jsonl'):
-            yield from self.read_stages(path)
+        yield from self.read_stages(self.path)
 
     def read_stages(self, path):
         try:
@@ -100,10 +98,7 @@ class History:
                             tzinfo=None).isoformat(timespec='milliseconds')
                     except (ValueError, TypeError, KeyError):
                         continue
-                    detail = STAGES[stage]
-                    if stage == 'runner_shutdown':
-                        detail += f" · {item.get('runner')} (PID {item.get('pid')})"
-                    yield stage, key, stamp, detail
+                    yield stage, key, stamp, STAGES[stage]
                 self.cursors[path] = info.st_ino, offset
         except OSError:
             return

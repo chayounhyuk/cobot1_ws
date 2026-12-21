@@ -17,8 +17,6 @@
   <exec_depend>step4_pack_to_box</exec_depend>
   <exec_depend>step5_apply_sauce</exec_depend>
 
-  <test_depend>python3-pytest</test_depend>
-
   <export>
     <build_type>ament_python</build_type>
   </export>

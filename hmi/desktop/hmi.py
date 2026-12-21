@@ -7,7 +7,7 @@ import uuid
 from collections import deque
 from datetime import datetime
 from functools import partial
-from math import degrees, hypot, isfinite
+from math import hypot, isfinite
 from telemetry import STATES, COLLISIONS, summary, vector, rates, operating_state
 from equipment_panel import EquipmentPanel
 
@@ -21,7 +21,7 @@ from mesh_view import robot_view
 from transport import Transport
 from stop_history import DATA, History, NORMAL
 
-PORTS = {'mock': 5173, 'virtual': 5187, 'real': 5189}
+PORTS = {'mock': 5173, 'real': 5189}
 AXES = ['x', 'y', 'z', 'rx', 'ry', 'rz']
 SCOPES = {'command': '명령', 'sensor': '센서', 'system': '시스템', 'process': '공정', 'order': '주문', 'robot': '로봇'}
 
@@ -122,10 +122,6 @@ class Operator(QWidget):
             self.collision_status = QLabel('● 충돌 없음')
             self.collision_status.setToolTip('컨트롤러 충돌 코드 수신 시 빨간색 · 오류 수신 확인으로 해제')
             self.collision_at = None
-            self.runner_status = QLabel('시험 실행기 · 종료 보고 대기')
-            self.runner_status.setTextFormat(Qt.PlainText)
-            self.runner_status.setWordWrap(True)
-            self.runner_status.hide()
             chips = QHBoxLayout()
             chips.setSpacing(6)
             for label in (self.link, self.source, self.state_status, self.gripper_status,
@@ -140,7 +136,6 @@ class Operator(QWidget):
         self.warning.setWordWrap(True)
         main.addWidget(self.warning)
         if mode == 'real':
-            main.addWidget(self.runner_status)
             self.error_ack = button('오류 수신 확인', self.ack_error)
             self.error_ack.hide()
             main.addWidget(self.error_ack)
@@ -168,17 +163,6 @@ class Operator(QWidget):
         dashboard.addLayout(row(*self.metrics))
         self.steps = ProcessSteps()
         dashboard.addWidget(self.steps)
-        if mode == 'real':
-            self.task_progress = QProgressBar()
-            self.task_progress.setToolTip('브리지에서 승인된 HOME / 관절 명령의 최대 잔여 각도 기준')
-            self.task_progress.setFormat('실기 HMI 이동 · 수신 대기')
-            self.task_progress.setValue(0)
-            self.task_progress.hide()  # 2026-12-17 사용자 요청: 실기 HMI 이동 진행 막대(초록) 표시 안 함
-            dashboard.addWidget(self.task_progress)
-        self.summary = QLabel('모의 주문 수신 대기')
-        self.summary.setWordWrap(True)
-        self.summary.hide()  # 2026-12-17 사용자 요청: 주문 공정 요약 줄(누적 초·배속) 표시 안 함
-        dashboard.addWidget(self.summary)
         self.progress = QProgressBar()
         dashboard.addWidget(self.progress)
         self.orders = Table(['주문번호', '주문 내역', '금액', '상태', '공정', '진행', '예상 잔여'], 1)
@@ -332,16 +316,10 @@ class Operator(QWidget):
         self.speed_label = QLabel('40%')
         self.speed.valueChanged.connect(lambda v: self.speed_label.setText(f'{v}%'))
         panel.addLayout(row(QLabel('모의 속도'), self.speed, self.speed_label))
-        if self.mode == 'virtual':
-            self.virtual_buttons = {}
-            for cmd, text in [('move', '가상 J1 이동'), ('home', '가상 홈'), ('open', 'RG2 열기'), ('close', 'RG2 닫기')]:
-                self.virtual_buttons[cmd] = button(text, partial(self.virtual, cmd))
-            panel.addLayout(row(*self.virtual_buttons.values()))
-        else:
-            self.speed.sliderReleased.connect(lambda: self.command('motion-speed', percent=self.speed.value()))
-            panel.addLayout(row(button('자동', partial(self.command, 'operating-mode', mode='auto')),
-                                 button('수동', partial(self.command, 'operating-mode', mode='manual')),
-                                 button('모의 이동 중지', partial(self.command, 'arm-stop'))))
+        self.speed.sliderReleased.connect(lambda: self.command('motion-speed', percent=self.speed.value()))
+        panel.addLayout(row(button('자동', partial(self.command, 'operating-mode', mode='auto')),
+                             button('수동', partial(self.command, 'operating-mode', mode='manual')),
+                             button('모의 이동 중지', partial(self.command, 'arm-stop'))))
         self.manual = QWidget()
         grid = QGridLayout(self.manual)
         grid.setSpacing(4)
@@ -356,8 +334,6 @@ class Operator(QWidget):
             field.setRange(-2000, 2000)
             self.fields[axis] = field
             grid.addWidget(field, 2, column)
-            if self.mode == 'virtual':
-                continue
             for line, direction in [(3, 1), (4, -1)]:
                 key = button(axis.upper() + (' +' if direction > 0 else ' −'), lambda: None)
                 key.pressed.connect(partial(self.press, axis, direction))
@@ -365,8 +341,7 @@ class Operator(QWidget):
                 grid.addWidget(key, line, column)
         grid.addWidget(button('현재값 복사', self.copy_pose), 5, 0, 1, 2)
         grid.addWidget(button('목표 이동', self.target), 5, 2, 1, 2)
-        if self.mode == 'mock':
-            grid.addWidget(button('모의 홈', partial(self.command, 'arm-home')), 5, 4, 1, 2)
+        grid.addWidget(button('모의 홈', partial(self.command, 'arm-home')), 5, 4, 1, 2)
         panel.addWidget(self.manual)
         self.manual.setEnabled(False)
 
@@ -376,26 +351,7 @@ class Operator(QWidget):
 
     def target(self):
         target = {axis: field.value() for axis, field in self.fields.items()}
-        if self.mode == 'mock':
-            self.command('arm-move', target=target)
-            return
-        self.calculate_virtual(target)
-
-    def calculate_virtual(self, target=None):
-        joints = self.robot.get('joints')
-        if not joints:
-            return
-        def done(data, error):
-            if error:
-                self.result.setText(error)
-            elif target is not None:
-                if self.manual.isEnabled() and self.robot.get('joints') == joints:
-                    self.virtual('move', data['goal'])
-                else:
-                    self.result.setText('가상 상태가 변경되어 목표를 확인해야 합니다.')
-            else:
-                self.update_pose(data['pose'])
-        self.api.request('/api/kitchen/virtual-pose', done, {'joints': joints, 'target': target})
+        self.command('arm-move', target=target)
 
     def update_pose(self, pose):
         first = not self.pose
@@ -461,8 +417,6 @@ class Operator(QWidget):
 
     def sync_history(self):
         for stage, key, stamp, detail in self.history.stages():
-            if stage == 'runner_shutdown' and key == self.last_stop:
-                self.runner_status.setText(detail + ' · ' + key[:8])
             self.event_log(detail + ' · ' + key[:8],
                            'INFO' if stage in NORMAL else 'ERROR', key, stamp)
         self.history.flush()
@@ -501,16 +455,6 @@ class Operator(QWidget):
                 self.poll()
         self.api.request('/api/kitchen', done, {'action':'command', 'command':{'type':kind, **args}})
 
-    def virtual(self, action, goal=None):
-        def done(data, error):
-            text = error or '가상 명령 응답 · ' + action
-            self.result.setText(text)
-            self.event_log(text, 'ERROR' if error else 'INFO')
-        payload = {'speed': self.speed.value()}
-        if goal:
-            payload['joints'] = goal
-        self.api.request('/api/doosan-virtual/' + action, done, payload, timeout=5000)
-
     def record_sensors(self, key='', phase='수동'):
         values = self.robot.get('telemetry', {}).get('values', {})
         if not self.robot.get('ready') or not values:
@@ -524,15 +468,11 @@ class Operator(QWidget):
 
     def stop(self):
         if self.mode != 'real':
-            if self.mode == 'virtual':
-                self.virtual('stop')
             self.command('emergency', enabled=True)
             return
         key = str(uuid.uuid4())
         self.equipment.cancel()
         self.last_stop = key
-        self.runner_status.setText('시험 실행기 종료 미확인 · ' + key[:8])
-        self.runner_status.show()
         self.result.setText('M0609 · RG2 정지 요청 중 · ' + key[:8])
         self.history.keys.append(key)
         def done(data, error):
@@ -593,55 +533,48 @@ class Operator(QWidget):
         if 'robot' in self.waiting:
             return
         self.waiting.add('robot')
-        real = self.mode == 'real'
         def done(data, error):
             self.waiting.discard('robot')
             self.robot = {} if error else data
             joints = self.robot.get('joints')
             valid = (isinstance(joints, list) and len(joints) == 6
                      and all(isinstance(j, (float, int)) and isfinite(j) for j in joints))
-            if real:
-                valid = valid and data.get('ready') and not data.get('disconnected')
-                self.render_live()
+            valid = valid and data.get('ready') and not data.get('disconnected')
+            self.render_live()
             if valid:
                 self.last_joint_time = time.strftime('%H:%M:%S')
                 self.source.setText('● ROS 2 관절 수신  ' + self.last_joint_time)
-                self.update_arm(joints if real else list(map(degrees, joints)))
-                if not real:
-                    self.calculate_virtual()
-                    self.source.setText(f"가상 ROS 2 · 상태 {data.get('state')} · RG2 {data.get('finger')}")
+                self.update_arm(joints)
             else:
                 last = ' · 마지막 ' + self.last_joint_time if self.last_joint_time else ''
                 self.source.setText('● 관절 미수신' + last)
                 self.view.set_joints(None, True)
                 self.joints.setText('수신 대기 · 표시된 자세는 마지막 수신값')
                 self.joints.show()
-            if real:
-                self.track_link('관절', bool(valid), self.source)
-                rtt = None if error else data.get('rosRtt')
-                fresh = not error and (data.get('modeAge') or 9) < 2
-                self.ros_failures.append(int(not valid or not fresh))
-                if rtt is not None and fresh:
-                    self.ros_rtt.add(rtt)
-                loss = 100 * sum(self.ros_failures) / len(self.ros_failures)
-                self.ros_rtt.set_notes(['', f'실패율  {loss:.1f}%', f'최근 {len(self.ros_failures)}회'])
-                ok = bool(valid and fresh)
-                self.set_card(self.card_robot, ok, '로봇 통신', (f'응답 {rtt:.0f} ms' if rtt is not None and fresh
-                              else '응답 시간 미수신 · 브리지 재시작 필요' if not error and 'rosRtt' not in data
-                              else '응답 없음') + f'  ·  실패 {loss:.0f}%')
-                rg2 = None if error else data.get('gripper')
-                if rg2:
-                    self.grip_plot.add(rg2['width'])
-                    self.grip_plot.set_notes(['', '● 그립 감지' if rg2['grip'] else '○ 그립 없음',
-                                              '이동 중' if rg2['busy'] else '정지'])
-                self.set_card(self.card_grip, bool(rg2), '그리퍼 RG2',
-                              (f"{rg2['width']:.1f} mm  ·  " + ('그립' if rg2['grip'] else '그립 없음')
-                               + (f"  ·  {rg2['rtt']:.0f} ms" if 'rtt' in rg2 else '')) if rg2 else '응답 없음')
-                if not error:
-                    self.show_grip_alarm(data.get('gripAlarm'))
+            self.track_link('관절', bool(valid), self.source)
+            rtt = None if error else data.get('rosRtt')
+            fresh = not error and (data.get('modeAge') or 9) < 2
+            self.ros_failures.append(int(not valid or not fresh))
+            if rtt is not None and fresh:
+                self.ros_rtt.add(rtt)
+            loss = 100 * sum(self.ros_failures) / len(self.ros_failures)
+            self.ros_rtt.set_notes(['', f'실패율  {loss:.1f}%', f'최근 {len(self.ros_failures)}회'])
+            ok = bool(valid and fresh)
+            self.set_card(self.card_robot, ok, '로봇 통신', (f'응답 {rtt:.0f} ms' if rtt is not None and fresh
+                          else '응답 시간 미수신 · 브리지 재시작 필요' if not error and 'rosRtt' not in data
+                          else '응답 없음') + f'  ·  실패 {loss:.0f}%')
+            rg2 = None if error else data.get('gripper')
+            if rg2:
+                self.grip_plot.add(rg2['width'])
+                self.grip_plot.set_notes(['', '● 그립 감지' if rg2['grip'] else '○ 그립 없음',
+                                          '이동 중' if rg2['busy'] else '정지'])
+            self.set_card(self.card_grip, bool(rg2), '그리퍼 RG2',
+                          (f"{rg2['width']:.1f} mm  ·  " + ('그립' if rg2['grip'] else '그립 없음')
+                           + (f"  ·  {rg2['rtt']:.0f} ms" if 'rtt' in rg2 else '')) if rg2 else '응답 없음')
+            if not error:
+                self.show_grip_alarm(data.get('gripAlarm'))
             self.update_alerts()
-        path = '/api/doosan-real-stop/status' if real else '/api/doosan-virtual/status'
-        self.api.request(path, done, timeout=1500)
+        self.api.request('/api/doosan-real-stop/status', done, timeout=1500)
 
     def show_grip_alarm(self, alarm):
         """Team step code could not grip (or dropped) an object and waits: ask the operator (grip_alarm.py)."""
@@ -784,13 +717,6 @@ class Operator(QWidget):
         self.render_collision()
         self.render_authority()
         self.equipment.refresh()
-        eq = self.robot.get('equipment', {}) if available else {}
-        name = eq.get('task')
-        self.task_progress.setValue(eq.get('progress', 0))
-        activity = ('일시정지 승인' if eq.get('paused') else '목표 도달 관측' if eq.get('progress') == 100
-                    else 'TCP 위치 기준' if eq.get('lifting') else '관절각 기준')
-        self.task_progress.setFormat(f'실기 HMI 이동 · {name} · {activity}   %p%' if name else
-                                     '실기 HMI 이동 · ' + ('기록 없음' if eq.get('token') else '미확인'))
         velocity = values.get('velocity')
         self.render_metrics(operating_state(values),
                             f'{hypot(*velocity[:3]):.1f}' if velocity else '미확인',
@@ -895,10 +821,6 @@ class Operator(QWidget):
             alerts.append('주문 데이터 갱신 대기 · 이전 값 표시')
         self.warning.setText('   |   '.join(alerts))
         self.warning.setVisible(bool(alerts))
-        if self.mode == 'virtual':
-            self.manual.setEnabled(not alerts and bool(self.robot.get('canMove')))
-            for name, widget in self.virtual_buttons.items():
-                widget.setEnabled(not alerts and bool(self.robot.get('canGrip' if name in ('open','close') else 'canMove')))
 
     def poll(self):
         if 'store' in self.waiting:
@@ -942,10 +864,6 @@ class Operator(QWidget):
                     else 'AUTO' if state['mode'] == 'running' else 'IDLE')
             self.render_metrics('모의 ' + mode, sensor['linear'], sensor['angular'])
         selected = next((o for o in active if o['state'] == 'cook'), active[0] if active else None)
-        task = selected['id'] + ' · ' + (selected['stage'] or '대기') if selected else '주문 대기'
-        self.summary.setText(f"주문 공정   {payload['status']}   ·   {state['sec']}초   {state['speed']}×"
-                             f"   ·   진행/대기 {len(active)}건   ·   {task}" +
-                             ('   |   실기 조리 진행률 미연동' if self.mode == 'real' else ''))
         self.progress.setValue(selected['percent'] if selected else 0)
         self.progress.setFormat((selected['id'] + '   %p%') if selected else '주문 대기')
         self.orders.fill([(o['id'], o['menu'], f"{o['amount']:,}원", labels[o['state']], o['stage'],

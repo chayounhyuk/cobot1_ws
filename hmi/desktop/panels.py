@@ -2,7 +2,7 @@ from collections import deque
 from PyQt5.QtCore import Qt, QPointF, QRect, QEvent
 from PyQt5.QtGui import QBrush, QFont, QFontMetrics, QPainter, QPen, QColor, QPolygonF
 from PyQt5.QtWidgets import (QWidget, QTableWidget, QTableWidgetItem, QHeaderView,
-                             QAbstractItemView, QToolTip, QSizePolicy, QPushButton, QHBoxLayout, QVBoxLayout, QLabel)
+                             QAbstractItemView, QToolTip, QSizePolicy, QPushButton, QHBoxLayout, QVBoxLayout)
 
 
 class StopButton(QPushButton):

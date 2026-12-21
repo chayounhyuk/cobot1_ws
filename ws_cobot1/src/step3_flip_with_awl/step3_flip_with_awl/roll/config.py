@@ -11,7 +11,7 @@ from collections import namedtuple
 
 from ..common.geometry import offset_base_z, offset_tool_z
 from ..common.settings import (
-    TCP, BASE_LINE_V, BASE_ROT_V, BASE_TURN_V, LINE_A, ROT_A, TURN_A,
+    TCP, BASE_LINE_V, BASE_ROT_V, BASE_TURN_V, LINE_A, TURN_A,
 )
 
 # 굴리기 속도는 공용 기본값의 5배. 가속도는 공용 값(mm/s², 도/s²)을 그대로 쓴다.

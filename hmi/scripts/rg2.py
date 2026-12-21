@@ -9,7 +9,7 @@ import struct
 from threading import Event, Lock, Thread
 from time import monotonic
 
-# RG2_HOST only for offline tests (e.g. 127.0.0.1 with nothing listening); default is the real Compute Box.
+# RG2_HOST overrides the Compute Box address (README 3번).
 HOST, PORT, UNIT = __import__('os').environ.get('RG2_HOST', '192.168.1.1'), 502, 65
 TARGET_FORCE, TARGET_WIDTH, CONTROL = 0, 1, 2  # 1/10 N, 1/10 mm, command
 GRIP_WITH_OFFSET = 16  # move to the width measured between the fingertips (fingertip offset applied)

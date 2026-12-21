@@ -23,7 +23,6 @@ DEFAULT_WORKCELL = dict(
     gas_knob=dict(source='taught', at=[405.56, -240.02, 167.3]),
     plate=dict(source='assumed', at=[560.0, 60.0, -47.0], diameter=100.0),
     items=[],
-    stove=True,
 )
 DEFAULT_TOOLS = dict(
     default='gripper',
@@ -61,7 +60,6 @@ def load_workcell(path=WORKCELL_FILE):
                 if len(cell['pan'][key]) < cell['balls']['count']:
                     raise ValueError(f'pan.{key} 자리가 공 개수보다 적음')
         cell['gas_knob'] = dict(cell['gas_knob'], at=_point(cell['gas_knob']['at']))
-        cell['stove'] = bool(cell.get('stove', True))
         cell['plate'] = dict(cell['plate'], at=_point(cell['plate']['at']), diameter=float(cell['plate'].get('diameter', 100)))
         items = []
         for item in cell.get('items') or []:

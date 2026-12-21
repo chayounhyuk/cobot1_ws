@@ -8,12 +8,11 @@ Works without any change on the robot PC. It cannot see why a step stopped: a st
 step within NEXT_WAIT is reported as failed with that reason.
 """
 import json
-import os
 import urllib.error
 import urllib.request
 from time import monotonic
 
-API = os.environ.get('KITCHEN_API', 'http://127.0.0.1:5189/api/kitchen')  # override only for tests
+API = 'http://127.0.0.1:5189/api/kitchen'
 # node name (any namespace) -> scenario step; gas_knob is gas_on before the cooking steps, gas_off after
 STEP_NODES = {
     'gas_knob': 'gas', 'brush_oil_real': 'brush', 'takoyaki_pick_and_place': 'step2',

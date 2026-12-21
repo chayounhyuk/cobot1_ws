@@ -7,7 +7,9 @@ import { MAX_ORDER_ITEMS, menus, money } from '../domain/simulation'
 import { Button, Heading } from '../ui'
 
 const menu = menus.tako
+const orderLabel = import.meta.env.VITE_DOOSAN_REAL_STOP === '1' ? '주문하기' : '모의 주문하기'
 
+/** 메뉴와 수량별 합계를 표시하고 주문을 접수하면 해당 주문의 상세 화면으로 이동한다. */
 export function Kiosk() {
   const { adapter } = useKitchen()
   const navigate = useNavigate()
@@ -17,6 +19,7 @@ export function Kiosk() {
   const submittingRef = useRef(false)
   const request = useRef<{ quantity: number; key: string } | null>(null)
 
+  /** 연속 클릭을 막고, 같은 수량으로 실패한 주문을 재시도할 때 요청 키를 재사용해 중복 접수를 방지한다. */
   async function placeOrder() {
     if (submittingRef.current) return
     submittingRef.current = true
@@ -56,7 +59,7 @@ export function Kiosk() {
         <div className="total" aria-live="polite"><span>합계</span><strong>{money(menu.price * quantity)}</strong></div>
         {notice && <p className="notice" role="alert">{notice}</p>}
         <Button variant="primary wide" icon={ArrowRight} disabled={submitting} onClick={placeOrder}>
-          {submitting ? '주문 접수 중…' : '모의 주문하기'}
+          {submitting ? '주문 접수 중…' : orderLabel}
         </Button>
       </div>
     </section>

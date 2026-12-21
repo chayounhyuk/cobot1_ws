@@ -21,7 +21,7 @@ HOME = (0., 0., 90., 0., 90., 0.)
 LIMITS = (360, 360, 150, 360, 360, 360)
 LIFT_MM = 100.
 JOINT_RATE = 5.  # deg/s, the bridge's MoveJoint velocity
-LIFT_RATE = 20.  # mm/s, the bridge's MoveLine velocity before the speed override
+
 
 
 class Unreachable(ValueError):
@@ -77,64 +77,10 @@ def _solve(joints, goal, goal_rotation, tolerance=2e-4):
     raise Unreachable('상승 경로 수렴 실패 · 도달 불가 또는 특이점 근처')
 
 
-def lift_path(joints, millimetres=LIFT_MM, step_mm=2.):
-    """Joint samples for a straight base +Z move of the flange with fixed orientation."""
-    start, rotation = flange(joints)
-    path = [np.array(joints, float)]
-    count = max(1, int(round(millimetres / step_mm)))
-    for index in range(1, count + 1):
-        goal = start + np.array([0, 0, millimetres * index / count / 1000])
-        reached = millimetres * (index - 1) / count
-        try:
-            q = _solve(path[-1], goal, rotation)
-        except Unreachable:
-            raise Unreachable(f'상승 {reached:.0f}mm 이후 도달 불가 · 팔 펴짐 또는 특이점 근처') from None
-        if np.max(np.abs(q - path[-1])) > 15:
-            raise Unreachable(f'상승 {millimetres * index / count:.0f}mm 부근 관절 급변 · 특이점 근처')
-        if not within_limits(q):
-            raise Unreachable(f'상승 {millimetres * index / count:.0f}mm 부근 관절 범위 초과')
-        path.append(q)
-    return [tuple(float(a) for a in q) for q in path]
-
-
 def joint_path(start, goal, step_deg=1.):
     start, goal = np.array(start, float), np.array(goal, float)
     count = max(1, int(np.ceil(np.max(np.abs(goal - start)) / step_deg)))
     return [tuple(float(a) for a in start + (goal - start) * i / count) for i in range(count + 1)]
-
-
-MIN_LIFT_MM = 5.  # same as the bridge: a smaller lift is skipped
-
-
-def home_preview(joints):
-    """Both HOME stages as the bridge runs them: lift only as far as reachable (at most 100 mm).
-
-    Returns (samples, stage boundary index, estimated seconds at 100%, lift mm).
-    """
-    mm = reachable_lift(joints)
-    lift = lift_path(joints, mm) if mm >= MIN_LIFT_MM else [tuple(float(a) for a in joints)]
-    mm = mm if mm >= MIN_LIFT_MM else 0.
-    back = joint_path(lift[-1], HOME)
-    travel = float(np.max(np.abs(np.array(HOME) - np.array(lift[-1]))))
-    return lift + back[1:], len(lift), mm / LIFT_RATE + travel / JOINT_RATE, mm
-
-
-def lift_text(mm):
-    if mm >= LIFT_MM:
-        return '베이스 +Z 100mm 상승'
-    return f'베이스 +Z {mm:.0f}mm 상승 (도달 한계)' if mm >= MIN_LIFT_MM else '상승 불가 · 바로 관절 복귀'
-
-
-_planned = {}
-
-
-def planned_lift(joints):
-    """Cached reachable_lift for the panel, which refreshes every 0.3 s."""
-    key = tuple(round(a, 1) for a in joints)
-    if key not in _planned:
-        _planned.clear()
-        _planned[key] = reachable_lift(joints)
-    return _planned[key]
 
 
 def step(joints, index, sign):

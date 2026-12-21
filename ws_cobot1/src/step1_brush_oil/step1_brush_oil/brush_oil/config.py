@@ -3,7 +3,7 @@
 좌표 표기: Base 기준 [X, Y, Z(mm), A, B, C(도, 두산 ZYZ)].
   - 붓 집기·반납 좌표는 그리퍼 TCP(GripperDA_v1) 기준이다.
   - 붓칠 구멍 좌표(HOLES)는 붓 끝 TCP(Brush) 기준이다.
-실물에서 확인한 값이다 (test_brush_oil.py 가 검증 기준값 test/verified_snapshot.json 과 같은지 확인).
+실물에서 확인한 값이다.
 이 파일을 불러와도 로봇과 통신하거나 움직이지 않는다.
 """
 from robot_common.config import GRIPPER_TCP, RG2_MAX_WIDTH_MM

@@ -145,7 +145,7 @@ def main(args=None):
     DR_init.__dsr__node = node
     try:
         from DSR_ROBOT2 import (
-            movej, movel, get_current_posx, get_current_posj, check_motion, amovel, amovej,
+            movel, get_current_posx, get_current_posj, check_motion, amovel, amovej,
             task_compliance_ctrl, release_compliance_ctrl,
         )
         from DR_common2 import posj, posx
@@ -215,7 +215,7 @@ def main(args=None):
             raise RuntimeError(f"속도 {speed}% 설정 실패 - 움직이기 전에 중단")
 
     # 이동이 거부되면(도달 불가 등) 다음 명령으로 넘어가지 않고 그 자리에서 중단
-    _movel_raw, _movej_raw = movel, movej
+    _movel_raw = movel
 
     # HMI STOP(일시정지)이 걸리면 movel/movej 가 목표 도착 전에 돌아와 다음 동작으로 넘어간다.
     # → 목표에 실제로 도착할 때까지 기다린다. START 로 다시 움직이면 이어서 진행, 오래 멈춰 있으면 중단.

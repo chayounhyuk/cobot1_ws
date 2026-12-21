@@ -15,11 +15,12 @@ export interface RobotEvent {
 
 export const robotSteps = table.steps as Record<string, string[]>
 
-/** Recipe step names for a team step name ("step2") or a recipe step name given directly. */
+/** 로봇의 단계 이름을 화면에 표시할 레시피 단계 목록으로 변환한다. */
 export function stepNames(step: string) {
   return robotSteps[step] ?? [step]
 }
 
+/** 주문번호와 공정 이름, 이벤트 종류를 검증하고 사유의 길이를 제한한다. */
 export function parseRobotEvent(input: unknown): RobotEvent {
   const value = input as Partial<RobotEvent> | null
   // order '' = seen on the ROS graph without an order id: the active order, or a manual run (watchSteps in the bridge)
@@ -31,13 +32,14 @@ export function parseRobotEvent(input: unknown): RobotEvent {
   return { order: value.order, step: value.step, event: value.event as RobotEventKind, reason }
 }
 
+/** 공정의 마지막 실행 구간과 단계 종료 시각을 기록한다. */
 function finish(state: Snapshot, step: Step) {
   const span = step.spans.at(-1)
   if (span) span.end = Math.max(span.end, state.sec)
   step.end = state.sec
 }
 
-/** Apply one robot report. In time mode it is only logged, so the clock-driven demo is unchanged. */
+/** 로봇 보고를 주문에 연결한다. 시간 기반 주문은 보고를 기록하고 로봇 기반 주문은 진행 상태도 갱신한다. */
 export function applyRobotEvent(state: Snapshot, event: RobotEvent) {
   const order = event.order ? state.orders.find(item => item.id === event.order) : activeOrders(state)[0]
     ?? (event.event === 'start' ? manualRun(state) : undefined)
@@ -87,10 +89,11 @@ export function applyRobotEvent(state: Snapshot, event: RobotEvent) {
   }
   log(state, label, event.event === 'done' ? 'done' : 'info', 'process', order.id)
   if (event.event === 'start' && state.operatingMode === 'auto') state.mode = 'running'
+  /** 모든 작업의 마지막 단계까지 종료되면 주문을 완료하고 관련 로봇 알람을 해제한다. */
   finishOrder(state, order)
 }
 
-/** A run the robot team started by hand: its own Gantt row, no sale, not shown to kiosk customers (id M-…). */
+/** 주문 없이 시작된 수동 작업에 매출과 구별되는 M 번호를 부여해 간트 차트에 표시한다. */
 function manualRun(state: Snapshot): Order {
   const id = 'M-' + String(state.nextManual = (state.nextManual ?? 0) + 1).padStart(3, '0')
   const order: Order = {
@@ -110,8 +113,7 @@ function finishOrder(state: Snapshot, order: Order) {
   log(state, order.id + ' 조리 완료 · 픽업 대기', 'done', 'order', order.id)
 }
 
-/** One second for robot-driven orders: only steps the robot started grow; nothing starts or ends by the clock.
- * All orders in robot mode, else only those flagged robot. The caller advances state.sec. */
+/** 로봇이 시작을 보고한 단계의 경과 시간만 한 초 늘린다. 전체 공정 시계는 호출자가 갱신한다. */
 export function robotTick(state: Snapshot) {
   for (const order of state.orders) {
     if (order.finished !== null || order.stoppedAt !== null) continue
