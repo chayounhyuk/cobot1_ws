@@ -1,9 +1,9 @@
 # ROBOT KITCHEN · HMI · 키오스크 · 주문 DB
 
 두산 M0609 + OnRobot RG2 타코야키 조리 셀의 **운영자 HMI(PyQt5)**, **고객 키오스크 웹(React)**, **주문 DB(SQLite)** 입니다.
-로봇 동작 코드(`ws_cobot1/`)와 두산 드라이버(`ws_dsr/`)는 로봇팀 담당이며 이 폴더는 그 코드를 바꾸지 않습니다.
+로봇 동작 코드(`ws_cobot1/`)와 두산 드라이버(`ws_dsr/`)는 별도 폴더에 있으며 이 폴더는 그 코드를 바꾸지 않습니다.
 
-- 이 폴더만으로 HMI PC 쪽 전체가 동작합니다. 로봇을 움직이는 공정 코드와 주문 러너는 `ws_cobot1/`(로봇팀)에 있습니다.
+- 이 폴더만으로 HMI PC 쪽 전체가 동작합니다. 로봇을 움직이는 공정 코드와 주문 러너는 `ws_cobot1/`에 있습니다.
 - 2026-12-18 실기(REAL)에서 키오스크 주문 → 로봇 전체 공정 → HMI·주문 화면 진행 표시까지 두 PC 구성으로 확인했습니다.
 
 ## 1. 시스템 구성
@@ -26,7 +26,7 @@
 
 | 구성 | 실행 위치 | 역할 |
 |---|---|---|
-| 두산 드라이버 | HMI PC | 로봇과 LAN으로 직접 통신. **팀 전체에서 한 대만** 실행 |
+| 두산 드라이버 | HMI PC | 로봇과 LAN으로 직접 통신. **전체 PC 중 한 대만** 실행 |
 | 정지 브리지 `scripts/doosan-real-stop-bridge.py` | HMI PC, `127.0.0.1:8768` | PyQt·웹 → ROS 2. 정지(MoveStop)·서보 OFF·HOME·속도·그리퍼 정지, 상태·센서 수집, 잡기 실패 팝업 중계 |
 | 웹 서버 + 주문 DB `server/demo-api.ts` | HMI PC, `127.0.0.1:5189` | 키오스크·주문 진행 화면, 주문·이벤트·알람 SQLite 저장, 공정 일정 계산 |
 | PyQt HMI `desktop/hmi.py` | HMI PC | 운영자 화면 (관제·간트·장비 제어·센서·알람·3D) |
@@ -91,12 +91,12 @@ bash scripts/build-authority-overlay.sh  # 제어권 발행 드라이버 빌드 
 
   원본 드라이버로 띄워도 다른 기능은 동작하지만, HMI의 제어권은 "미확인"으로 표시되고 장비·제어 탭의 HOME·모드 전환·안전 복구 같은 조작이 잠깁니다.
 
-ROS 네트워크는 팀 공통 설정을 사용합니다 (HMI PC와 로봇 PC가 같아야 함).
+ROS 네트워크 설정은 HMI PC와 로봇 PC가 같아야 합니다.
 
 ```bash
 export ROS_DOMAIN_ID=30
 export RMW_IMPLEMENTATION=rmw_fastrtps_cpp
-export ROS_DISCOVERY_SERVER=<Discovery Server IP>:11811   # 팀 Discovery Server (우리 셀은 HMI PC)
+export ROS_DISCOVERY_SERVER=<Discovery Server IP>:11811   # Discovery Server를 띄운 PC. 코드의 CLASSROOM_SERVER 값과 같아야 함 (루트 README 5번)
 export ROS_SUPER_CLIENT=TRUE
 ```
 
@@ -109,7 +109,7 @@ export ROS_SUPER_CLIENT=TRUE
 ### HMI PC
 
 ```bash
-# 터미널 1 · 두산 드라이버 (팀에서 한 대만)
+# 터미널 1 · 두산 드라이버 (전체 PC 중 한 대만)
 cd ~/cobot1_ws/hmi
 ./run-real-driver.sh            # 점검만. "제어권 빌드 선택 확인"이 나오면 OK
 ./run-real-driver.sh --start    # 기동. 로그에 "Connected RT control stream" 확인
@@ -157,7 +157,7 @@ PyQt 창 닫기 → 터미널 2·3 `Ctrl+C` → 드라이버 `Ctrl+C`. 드라이
 
 ### 로봇 없이 화면 확인 (모의 모드)
 
-ROS·드라이버·로봇 없이 키오스크와 PyQt 화면을 확인하거나 발표를 연습할 때 씁니다. 로봇에는 아무 명령도 보내지 않습니다.
+ROS·드라이버·로봇 없이 키오스크와 PyQt 화면을 확인할 때 씁니다. 로봇에는 아무 명령도 보내지 않습니다.
 
 ```bash
 cd ~/cobot1_ws/hmi
@@ -192,7 +192,7 @@ cd ~/cobot1_ws/hmi
 
 - **STOP → START**: 공정 중 STOP을 누르면 로봇이 멈추고, START를 누르면 이어서 진행합니다 (가스·놓기 단계는 60초 넘게 멈추면 공정 쪽에서 중단).
 - **잡기 실패 팝업**: 공정 코드가 붓·공·송곳을 놓치면 그리퍼를 열고 기다립니다. PyQt 팝업에서 **다시 잡기 / 공정 중단**을 고르면 로봇 PC로 전달됩니다. HMI가 꺼져 있으면 공정은 답을 계속 기다립니다.
-- 협동로봇 HMI 교안 4~7쪽의 1(상태), 2(제어), 3(통신), 4(센서), 6(안전), 7(로그) 항목에 맞춰 구성했습니다.
+- 상태, 제어, 통신, 센서, 안전, 로그 항목으로 나누어 구성했습니다.
 
 ## 6. 주문 DB
 
@@ -216,7 +216,7 @@ API (`127.0.0.1:5189`만, 외부 미공개)
 | `GET /api/kitchen/operator` | PyQt용 요약 |
 | `/api/doosan-real-stop/*` | 브리지(8768) 프록시 |
 
-## 7. ROS 2 인터페이스 (팀 공정 코드와의 약속)
+## 7. ROS 2 인터페이스 (공정 코드와 주고받는 토픽·서비스)
 
 | 이름 | 형식 | 방향 | 내용 |
 |---|---|---|---|

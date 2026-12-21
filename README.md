@@ -1,5 +1,5 @@
 # 협동로봇 타코야끼 자동 조리 시스템 (ROBOT KITCHEN)
-> **조 이름:** [조 이름]
+> **조 이름:** ROBOT KITCHEN
 > **팀원:** [차윤혁, 임태준, 우민우, 전유한]
 
 고객이 키오스크에서 타코야끼를 주문하면 협동로봇 한 대가 조리 전 과정을 이어서 수행하는 ROS 2 프로젝트입니다.
@@ -33,7 +33,7 @@
 
 | 구성 | 위치 | 역할 |
 |---|---|---|
-| 두산 드라이버 (`ws_dsr`) | HMI PC | 로봇과 LAN으로 직접 통신. 제어권 발행 빌드(`hmi/.data/authority-overlay`)로 실행. **팀 전체에서 한 대만** 실행 |
+| 두산 드라이버 (`ws_dsr`) | HMI PC | 로봇과 LAN으로 직접 통신. 제어권 발행 빌드(`hmi/.data/authority-overlay`)로 실행. **전체 PC 중 한 대만** 실행 |
 | RG2 그리퍼 드라이버 (`ws_dsr`) | HMI PC | Modbus TCP로 그리퍼 폭·힘 제어, 그리퍼 상태 서비스 제공 |
 | 정지 브리지 `hmi/scripts/doosan-real-stop-bridge.py` | HMI PC | HMI·웹 → ROS 2. 정지·서보 OFF·HOME·속도·그리퍼 정지, 상태·센서 수집 |
 | 웹 서버 + 주문 DB `hmi/server/` | HMI PC | 키오스크·주문 진행 화면, 주문·이벤트·알람 저장, 공정 일정 계산 |
@@ -81,9 +81,9 @@
 | 장비명 (Model) | 수량 | 비고 |
 |:---:|:---:|:---|
 | Doosan Robotics M0609 | 1 | 6축 협동로봇. 컨트롤러 `192.168.1.100`, 포트 12345 |
-| OnRobot RG2 그리퍼 | 1 | 폭 0~100 mm, 힘 조절 가능 |
+| OnRobot RG2 그리퍼 | 1 | 폭 0~110 mm, 힘 조절 가능 |
 | OnRobot Compute Box | 1 | 그리퍼 제어 박스 `192.168.1.1`, Modbus TCP |
-| 티치 펜던트 | 1 | 자동 모드, Tool·TCP 등록 (`GripperDA_v1`, `Skewer`, `Brush`) |
+| 티치 펜던트 | 1 | 자동 모드, Tool·TCP 등록 (등록할 이름과 값은 5번 Step 1) |
 | HMI PC (노트북) | 1 | 로봇과 유선 LAN `192.168.1.x`. 드라이버·HMI·키오스크 실행 |
 | 로봇 PC | 0~1 | 공정 코드·주문 러너 실행. HMI PC 한 대로 대신할 수 있음 |
 | 타코야끼 판 + 가스레인지 | 1 | 판 칸 T1-0~T1-3, 가스 손잡이를 로봇이 돌림 |
@@ -97,6 +97,8 @@
 프로젝트 실행에 필요한 라이브러리입니다. ROS 2와 apt 패키지는 PC마다 설치해야 합니다.
 
 **ROS 2 (apt)**
+* ROS 2 Jazzy 본체 `ros-jazzy-desktop`: [공식 설치 문서](https://docs.ros.org/en/jazzy/Installation/Ubuntu-Install-Debs.html)를 따라 먼저 설치
+* 빌드·설치 도구: `git`, `curl`, `python3-pip`, `python3-colcon-common-extensions`, `python3-rosdep`
 * `libpoco-dev`, `ros-jazzy-xacro`, `ros-jazzy-joint-state-publisher-gui`
 * `ros-jazzy-hardware-interface`, `ros-jazzy-ros2-control`, `ros-jazzy-ros2-controllers`
 * 나머지는 `rosdep install`로 설치 (아래 5번 Step 0)
@@ -127,9 +129,10 @@
 
 ### 로봇 없이 먼저 해 보기 (모의 모드)
 로봇, ROS 2, 드라이버 없이 키오스크와 운영자 HMI 화면만 확인합니다. 로봇에는 아무 명령도 보내지 않습니다.
-처음 받은 사람은 여기부터 해 보는 것을 권합니다. Node.js 22.14 이상이 필요합니다 (설치는 아래 Step 0의 Node.js 부분).
+처음 받은 사람은 여기부터 해 보는 것을 권합니다. 저장소 받기와 Node.js 22.14 이상 설치는 아래 Step 0의 해당 부분을 먼저 하세요.
+ROS 2 설치와 빌드는 필요하지 않습니다.
 ```bash
-sudo apt install python3-pyqt5 python3-numpy python3-yaml
+sudo apt install curl python3-pyqt5 python3-numpy python3-yaml
 cd ~/cobot1_ws/hmi
 npm ci
 ./run-hmi.sh        # 웹 서버(5173)를 띄운 뒤 PyQt 모의 모드 실행
@@ -139,7 +142,9 @@ npm ci
 아래 Step 0부터는 **실제 로봇(M0609 + RG2)과 같은 배치의 작업대**가 있을 때의 순서입니다.
 
 ### Step 0. 설치와 빌드 (PC마다 처음 한 번)
+**ROS 2 Jazzy가 없다면** [공식 설치 문서](https://docs.ros.org/en/jazzy/Installation/Ubuntu-Install-Debs.html)를 따라 `ros-jazzy-desktop`을 먼저 설치하세요. ROS apt 저장소가 등록되어 있어야 아래 명령이 동작합니다.
 ```bash
+sudo apt update && sudo apt install git curl python3-pip python3-colcon-common-extensions python3-rosdep
 git clone https://github.com/chayounhyuk/cobot1_ws.git ~/cobot1_ws   # ZIP으로 받았다면 위 안내대로 옮기기
 
 # apt 패키지
@@ -213,6 +218,24 @@ HMI 스크립트(`run-real-driver.sh`, `run-real-hmi.sh`, `check-pc-authority.sh
 
 ### Step 1. 로봇 드라이버 실행 (HMI PC · 터미널 1)
 로봇 컨트롤러 전원, LAN, **비상정지 해제**, 펜던트 자동 모드를 먼저 확인합니다.
+
+처음 한 번은 펜던트에 아래 Tool·TCP를 등록합니다. 코드가 이름으로 찾으므로 **이름은 글자까지 같아야** 합니다.
+
+| TCP 이름 | 값 (X, Y, Z mm, A, B, C °) | 기준점 |
+|---|---|---|
+| `GripperDA_v1` | 0, 0, 208.4, 0, 0, 0 | 그리퍼를 닫았을 때 손가락 가운데 |
+| `Skewer` | 0, 0, 337.5, 0, 0, 0 | 송곳 끝 |
+| `Brush` | 0, −128, 208.4, −90, 90, 0 | 붓 끝 |
+
+| Tool 이름 | 측정할 때 상태 |
+|---|---|
+| `Tool Weight` | 빈 그리퍼 |
+| `Skewer_Weight` | 송곳을 쥔 그리퍼 |
+| `Brush_Weight` | 붓을 쥔 그리퍼 |
+
+Tool 무게와 무게중심은 표의 상태로 만든 뒤 펜던트에서 직접 측정해 등록하세요. TCP 값은 개발에 쓴 송곳·붓 기준이라 도구가 다르면 다시 측정해야 합니다.
+펜던트 관절 범위는 J3 ±135° 기준입니다 (경로 검사도 이 값을 씀).
+
 아래 명령은 각각 **새 터미널**에서 실행하고, 사용하는 동안 닫지 않습니다.
 ```bash
 cd ~/cobot1_ws/hmi
@@ -251,8 +274,9 @@ python3 ~/cobot1_ws/ws_cobot1/scripts/kitchen_order_runner.py --run 50  # 실제
 현장을 준비합니다. 공은 바닥 첫 줄에 두고, 판과 포장 상자는 비웁니다. 붓, 송곳, 소스통, 가쓰오부시 통은 제자리에, 가스 손잡이는 꺼짐에 두고, 그리퍼는 비워 둡니다.
 그다음 키오스크에서 타코야끼를 주문하면 로봇이 가스 켜기부터 조리를 시작합니다.
 
-정상 확인 (로봇은 움직이지 않음):
+정상 확인 (새 터미널에서, 로봇은 움직이지 않음):
 ```bash
+source ~/cobot1_ws/ws_dsr/install/setup.bash && source ~/cobot1_ws/ws_cobot1/install/setup.bash
 cd ~/cobot1_ws/hmi && bash scripts/check-pc-authority.sh    # pc_authority = 1 이면 정상
 ros2 service list | grep -E "rg2/status|get_robot_state"    # 두 서비스가 보여야 함
 ```
@@ -262,7 +286,10 @@ PyQt 창 닫기 → 터미널 4·3·2 `Ctrl+C` → 마지막으로 터미널 1(�
 드라이버는 창 닫기나 `kill`이 아니라 반드시 `Ctrl+C`로 끕니다.
 
 ### 그 밖의 실행 방법
+주문 러너를 켜 둔 동안에는 아래 `ros2 launch`를 따로 실행하지 마세요.
 ```bash
+source ~/cobot1_ws/ws_dsr/install/setup.bash && source ~/cobot1_ws/ws_cobot1/install/setup.bash
+
 # 주문 없이 전체 공정만 실행 (터미널 1 드라이버가 떠 있는 상태)
 ros2 launch takoyaki_scenario takoyaki.launch.py count:=1 speed:=50
 # PC 한 대 로컬 구성(B)이면 소스 단계를 뺌
@@ -304,5 +331,6 @@ cobot1_ws/
 - [hmi/README.md](hmi/README.md): HMI·키오스크 구성, 화면, 비상정지 동작, 문제 해결
 - [ws_cobot1/doc/RUN.md](ws_cobot1/doc/RUN.md): 로봇 공정 설치, 네트워크, 펜던트 설정, 현장 준비, 문제 해결
 - 각 패키지 `README.md`: 단계별 동작, 좌표, 설정값
+- 라이선스: 패키지마다 다르며 각 패키지의 `package.xml`에 적혀 있습니다 (MIT 또는 Apache-2.0)
 
 <!-- 2026년 12월 7일 ~ 2026년 12월 21일 로봇팔 타코야끼 제작 -->

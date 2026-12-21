@@ -7,7 +7,8 @@ GitHub에서 ZIP으로 받았다면 압축을 푼 `cobot1_ws-main` 폴더를 `~/
 
 | 항목 | 내용 |
 |---|---|
-| OS / ROS | Ubuntu 24.04 + ROS 2 Jazzy |
+| OS / ROS | Ubuntu 24.04 + ROS 2 Jazzy ([공식 설치 문서](https://docs.ros.org/en/jazzy/Installation/Ubuntu-Install-Debs.html), `ros-jazzy-desktop`) |
+| 빌드·설치 도구 | `sudo apt install git curl python3-pip python3-colcon-common-extensions python3-rosdep` |
 | DDS | `export RMW_IMPLEMENTATION=rmw_fastrtps_cpp` |
 | apt | `sudo apt install libpoco-dev ros-jazzy-xacro ros-jazzy-joint-state-publisher-gui ros-jazzy-hardware-interface ros-jazzy-ros2-control ros-jazzy-ros2-controllers` |
 | 나머지 ROS 의존성 | `cd ~/cobot1_ws/ws_dsr && rosdep install -r --from-paths src --ignore-src --rosdistro jazzy -y` (rosdep 을 처음 쓰는 PC 는 먼저 `sudo rosdep init && rosdep update`) |
@@ -69,7 +70,7 @@ ros2 service list | grep -E "rg2/status|get_robot_state"    # 두 개가 보여�
 | 로봇 컨트롤러 | `192.168.1.100`, 포트 12345 (bringup PC 유선 `192.168.1.x`) |
 | 그리퍼 Compute Box | `192.168.1.1`. 모든 단계가 Modbus 방식 (`/onrobot/sendCommand`) |
 | 그리퍼 상태 서비스 | `/dsr01/rg2/status` (std_srvs/Trigger). 붓·소스 단계와 잡기 확인에 필요 |
-| 펜던트 Tool / TCP | `Tool Weight` + `GripperDA_v1` (Z 208.4 mm, 손가락 중간) / `Skewer_Weight` + `Skewer` (Z 337.5 mm, 송곳 끝) / `Brush_Weight` + `Brush` |
+| 펜던트 Tool / TCP | `Tool Weight` + `GripperDA_v1` (Z 208.4 mm, 손가락 중간) / `Skewer_Weight` + `Skewer` (Z 337.5 mm, 송곳 끝) / `Brush_Weight` + `Brush` (0, −128, 208.4, −90, 90, 0, 붓 끝). Tool 무게는 각 도구를 쥔 상태에서 펜던트로 측정해 등록 |
 | 펜던트 관절 범위 | J3 ±135° (경로 검사도 이 값을 씀) |
 
 - **그리퍼 명령**: 숫자 문자열은 목표 폭(0.1 mm 단위, `"450"` = 45 mm). 힘은 명령에 넣을 수 없고 `"d"`(−2.5 N) / `"i"`(+2.5 N)로만
@@ -137,7 +138,7 @@ python3 ~/cobot1_ws/ws_cobot1/scripts/kitchen_order_runner.py --run 50  # 실제
 | STOP / START | HMI 의 STOP 으로 로봇이 멈추면 각 단계는 목표에 도착할 때까지 기다리고, START 로 다시 움직이면 이어서 진행 (가스·놓기 단계는 60초 넘게 멈추면 중단) |
 | 잡기 확인 | 붓·공·송곳을 닫은 직후와 옮기는 중에 RG2 "잡음" 신호를 확인. 못 잡았으면 그리퍼를 열고 `/kitchen/grip_alarm` 으로 알린 뒤 `/kitchen/grip_answer` 의 답(다시 잡기 / 공정 중단)을 기다림 (`robot_common/grip_guard.py`) |
 
-잡기 실패 시에는 시간 제한 없이 답을 기다립니다. ROS 가 꺼진 오프라인 실행에서는 잡기 확인을 하지 않습니다.
+잡기 실패 시에는 시간 제한 없이 답을 기다립니다.
 소스통과 가쓰오부시 통(고무통)은 RG2 잡음 신호가 켜지지 않아 잡기 확인을 하지 않으니 눈으로 확인하세요.
 
 **멈출 때:** 펜던트 정지 / 비상정지. 터미널의 `Ctrl+C` 는 로봇을 멈추지 않습니다.

@@ -36,7 +36,7 @@
 | `/kitchen/grip_alarm` | std_msgs/String (JSON) | 못 잡았음 / 떨어뜨림 알림 (답을 기다리는 동안 1초마다 다시 보냄) |
 | `/kitchen/grip_answer` | std_srvs/Trigger | HMI 의 답 `retry` / `abort` |
 
-반죽(공)은 말랑해서 폭으로는 잡았는지 구분되지 않아 신호만 봅니다. ROS 가 돌고 있지 않으면(오프라인 실행) 확인하지 않습니다.
+반죽(공)은 말랑해서 폭으로는 잡았는지 구분되지 않아 신호만 봅니다. 잡기 확인은 ROS 노드가 켜져 있어야 동작합니다 (`rclpy.init()` 뒤에 사용).
 
 ## 사용 예
 
