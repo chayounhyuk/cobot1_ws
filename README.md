@@ -103,7 +103,8 @@
 * `ros-jazzy-hardware-interface`, `ros-jazzy-ros2-control`, `ros-jazzy-ros2-controllers`
 * 나머지는 `rosdep install`로 설치 (아래 5번 Step 0)
 
-**Python**
+**Python ([`requirements.txt`](requirements.txt))**
+* 아래 apt 패키지를 먼저 설치한 뒤 `pip install --user --break-system-packages -r ~/cobot1_ws/requirements.txt`로 나머지 설치
 * `numpy`, `scipy`: 경로·회전 계산 (`sudo apt install python3-numpy python3-scipy`)
 * `pymodbus==3.9.2`: 그리퍼 드라이버 (3.10 이상은 드라이버와 맞지 않음)
 * `PyQt5`, `PyYAML`: 운영자 HMI (`sudo apt install python3-pyqt5 python3-yaml`)

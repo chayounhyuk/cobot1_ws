@@ -1,0 +1,13 @@
+# Python 의존성 (Ubuntu 24.04, Python 3.12)
+# ROS 2 패키지(rclpy 등)는 apt·rosdep, 웹 패키지는 hmi/package.json 으로 설치한다 (README 4번·5번 Step 0).
+
+# 경로·회전 계산
+numpy
+scipy
+
+# RG2 그리퍼 드라이버 (3.10 이상은 드라이버와 맞지 않음)
+pymodbus==3.9.2
+
+# 운영자 HMI
+PyQt5
+PyYAML
